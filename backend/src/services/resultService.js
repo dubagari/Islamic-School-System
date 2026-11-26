@@ -9,6 +9,7 @@ import StudentEnrollment from "../models/StudentEnrollment.js";
 import {
     assertStudentAccess,
     assertTeacherClassSubjectAccess,
+    assertTeacherClassSubjectWriteAccess,
 } from "./accessControlService.js";
 import {
     createStudentAudienceNotifications,
@@ -74,6 +75,28 @@ const assertClassSubjectAccess = async (
     }
 
     await assertTeacherClassSubjectAccess(
+        user._id,
+        classSubjectId
+    );
+};
+
+const assertClassSubjectWriteAccess = async (
+    user,
+    classSubjectId
+) => {
+    if (!user) {
+        throw forbidden();
+    }
+
+    if (isAdminRole(user.role)) {
+        return;
+    }
+
+    if (user.role !== "teacher") {
+        throw forbidden();
+    }
+
+    await assertTeacherClassSubjectWriteAccess(
         user._id,
         classSubjectId
     );
@@ -252,7 +275,7 @@ export const computeClassResultsService = async (
         );
     }
 
-    await assertClassSubjectAccess(
+    await assertClassSubjectWriteAccess(
         user,
         classSubject._id
     );

@@ -107,6 +107,7 @@ export type NotificationType =
   | "result"
   | "attendance"
   | "exam"
+  | "lecture"
   | "system";
 
 export type NotificationItem = {

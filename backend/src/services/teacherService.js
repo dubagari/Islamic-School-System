@@ -3,27 +3,13 @@ import bcrypt from "bcryptjs";
 
 import Teacher from "../models/Teacher.js";
 import User from "../models/User.js";
+import { DEFAULT_ACCOUNT_PASSWORD } from "../constants/defaultPasswords.js";
 import { generateNumber } from "./counterService.js";
 import {
     getPagination,
     paginatedResult,
 } from "../utils/pagination.js";
 import { buildSearchFilter } from "../utils/search.js";
-
-// ======================================================
-// Generate Default Password
-// ======================================================
-
-const generateDefaultPassword = (teacherNumber) => {
-    // Example:
-    // Teacher Number: TCH/2026/00001
-    // Password: TCH00001
-
-    const numberPart =
-        teacherNumber.split("/").pop();
-
-    return `TCH${numberPart}`;
-};
 
 // ======================================================
 // Create Teacher
@@ -87,10 +73,7 @@ export const createTeacherService = async (data) => {
     // Generate Default Password
     // ==================================================
 
-    const defaultPassword =
-        generateDefaultPassword(
-            teacherNumber
-        );
+    const defaultPassword = DEFAULT_ACCOUNT_PASSWORD;
 
     const hashedPassword =
         await bcrypt.hash(

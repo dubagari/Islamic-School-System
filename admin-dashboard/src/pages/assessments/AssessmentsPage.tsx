@@ -673,7 +673,7 @@ function ScoresEntrySection({
   );
 
   const roster: RosterStudent[] = rosterData?.data ?? [];
-  const scores = scoresData?.data ?? [];
+  const scores = scoresData?.data?.scores ?? [];
 
   const loadedKey = `${selectedAssessment?._id ?? ""}:${scoresData ? scores.length : "x"}:${roster.length}`;
   useEffect(() => {

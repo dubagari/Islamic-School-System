@@ -10,6 +10,7 @@ const navLinks = [
   { label: "About", path: "/about" },
   { label: "Academics", path: "/academics" },
   { label: "Admissions", path: "/admissions" },
+  { label: "Lectures", path: "/lectures" },
   { label: "News", path: "/news" },
   { label: "Contact", path: "/contact" },
 ];

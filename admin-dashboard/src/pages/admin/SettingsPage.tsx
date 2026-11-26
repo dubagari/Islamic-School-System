@@ -17,6 +17,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { getApiErrorMessage } from "@/features/staff/api";
 import type { UserRef } from "@/features/communication/api";
 import { formatNaira } from "@/features/admissions/api";
+import { ADMISSION_PROGRAMS } from "@/features/admissions/programs";
 
 import {
   useDeleteSettingMutation,
@@ -111,6 +112,43 @@ export function SettingsPage() {
     }
   }, [schoolFeeInitial]);
 
+  const schoolFeeModeSetting = settings.find(
+    (s) => s.key === "school.fee.mode",
+  );
+  const schoolFeeMode =
+    schoolFeeModeSetting?.value === "per_program" ? "per_program" : "flat";
+  const byProgramSetting = settings.find(
+    (s) => s.key === "school.fee.byProgram",
+  );
+
+  const [schoolFeeModeDraft, setSchoolFeeModeDraft] = useState<
+    "flat" | "per_program"
+  >("flat");
+  const [programFeeText, setProgramFeeText] = useState<
+    Record<string, string>
+  >({});
+  const [modeUpdating, setModeUpdating] = useState(false);
+  const [modeError, setModeError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSchoolFeeModeDraft(schoolFeeMode);
+  }, [schoolFeeMode]);
+
+  useEffect(() => {
+    const rawValue = byProgramSetting?.value;
+    const map =
+      rawValue && typeof rawValue === "object" && !Array.isArray(rawValue)
+        ? (rawValue as Record<string, unknown>)
+        : {};
+    const next: Record<string, string> = {};
+    for (const program of ADMISSION_PROGRAMS) {
+      const amount = Number(map[program.value]);
+      next[program.value] =
+        Number.isFinite(amount) && amount > 0 ? String(amount) : "";
+    }
+    setProgramFeeText(next);
+  }, [byProgramSetting]);
+
   const onSortChange = (key: string | null) => {
     setSort((prev) =>
       prev.key === key
@@ -148,6 +186,63 @@ export function SettingsPage() {
       );
     } finally {
       setSchoolFeeUpdating(false);
+    }
+  };
+
+  const handleUpdateSchoolFeeMode = async () => {
+    setModeError(null);
+
+    const amounts: Record<string, number> = {};
+    if (schoolFeeModeDraft === "per_program") {
+      for (const program of ADMISSION_PROGRAMS) {
+        const raw = programFeeText[program.value]?.trim() ?? "";
+        if (raw === "") continue;
+        const amount = Number(raw);
+        if (!Number.isFinite(amount) || amount <= 0) {
+          setModeError(`Enter a positive amount for ${program.label}.`);
+          return;
+        }
+        amounts[program.value] = amount;
+      }
+
+      if (Object.keys(amounts).length === 0) {
+        setModeError("Enter an amount for at least one programme.");
+        return;
+      }
+    }
+
+    try {
+      setModeUpdating(true);
+      await putSetting({
+        key: "school.fee.mode",
+        body: {
+          value: schoolFeeModeDraft,
+          category: "finance",
+          description:
+            "How school fees are charged: flat rate or per programme.",
+        },
+      }).unwrap();
+
+      if (schoolFeeModeDraft === "per_program") {
+        await putSetting({
+          key: "school.fee.byProgram",
+          body: {
+            value: amounts,
+            category: "finance",
+            description:
+              "School fee amount in naira for each admission programme.",
+          },
+        }).unwrap();
+      }
+
+      await refetch();
+      setNotice("School fee mode updated.");
+    } catch (err) {
+      setModeError(
+        getApiErrorMessage(err, "Could not save the school fee mode."),
+      );
+    } finally {
+      setModeUpdating(false);
     }
   };
 
@@ -348,7 +443,7 @@ export function SettingsPage() {
       <Card
         className="mb-4"
         title="School fee"
-        description="Expected school fee shown to students when no invoice has been issued. Real billing uses fee structures and generated invoices."
+        description="Flat school fee used when charging mode is flat, and as a fallback when a student's programme has no configured amount. Real billing uses fee structures and generated invoices."
       >
         <form
           id="school-fee-form"
@@ -386,6 +481,81 @@ export function SettingsPage() {
             notice until it is set or an invoice is issued. Set it now?
           </Alert>
         )}
+      </Card>
+
+      <Card
+        className="mb-4"
+        title="School fee mode"
+        description="Charge the same flat amount to every student, or set a separate school fee for each programme. Students taking two programmes pay the sum of both."
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleUpdateSchoolFeeMode();
+          }}
+          className="space-y-4"
+        >
+          <SelectField
+            label="Charging mode"
+            value={schoolFeeModeDraft}
+            onChange={(e) =>
+              setSchoolFeeModeDraft(
+                e.target.value as "flat" | "per_program",
+              )
+            }
+          >
+            <option value="flat">Flat rate (same for all students)</option>
+            <option value="per_program">Per programme</option>
+          </SelectField>
+
+          {schoolFeeModeDraft === "per_program" && (
+            <div>
+              <p className="mb-2 text-xs font-medium text-ink-700">
+                Amount per programme (naira)
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {ADMISSION_PROGRAMS.map((program) => (
+                  <InputField
+                    key={program.value}
+                    label={program.label}
+                    hint={program.description}
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    inputMode="decimal"
+                    value={programFeeText[program.value] ?? ""}
+                    onChange={(e) =>
+                      setProgramFeeText((prev) => ({
+                        ...prev,
+                        [program.value]: e.target.value,
+                      }))
+                    }
+                  />
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-ink-500">
+                Leave a programme blank to use the flat school fee as its
+                fallback.
+              </p>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" loading={modeUpdating}>
+              Save mode
+            </Button>
+            <p className="text-xs text-ink-500">
+              Current:{" "}
+              {schoolFeeMode === "per_program" ? "Per programme" : "Flat rate"}
+            </p>
+          </div>
+
+          {modeError && (
+            <Alert tone="error" onDismiss={() => setModeError(null)}>
+              {modeError}
+            </Alert>
+          )}
+        </form>
       </Card>
 
       <Card padded={false}>

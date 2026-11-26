@@ -7,6 +7,7 @@ import StudentEnrollment from "../models/StudentEnrollment.js";
 import TeacherAssignment from "../models/TeacherAssignment.js";
 import {
     assertTeacherClassSubjectAccess,
+    assertTeacherClassSubjectWriteAccess,
 } from "./accessControlService.js";
 import {
     getPagination,
@@ -80,6 +81,28 @@ const assertClassSubjectAccess = async (
     }
 
     await assertTeacherClassSubjectAccess(
+        user._id,
+        classSubjectId
+    );
+};
+
+const assertClassSubjectWriteAccess = async (
+    user,
+    classSubjectId
+) => {
+    if (!user) {
+        throw forbidden();
+    }
+
+    if (isAdminRole(user.role)) {
+        return;
+    }
+
+    if (user.role !== "teacher") {
+        throw forbidden();
+    }
+
+    await assertTeacherClassSubjectWriteAccess(
         user._id,
         classSubjectId
     );
@@ -174,7 +197,7 @@ export const createAssessmentService = async (
         classSubject
     );
 
-    await assertClassSubjectAccess(user, classSubject);
+    await assertClassSubjectWriteAccess(user, classSubject);
 
     const duplicate = await Assessment.findOne({
         classSubject,
@@ -340,7 +363,7 @@ export const updateAssessmentService = async (
         throw notFound("Assessment not found.");
     }
 
-    await assertClassSubjectAccess(
+    await assertClassSubjectWriteAccess(
         user,
         assessment.classSubject
     );
@@ -453,7 +476,7 @@ export const deleteAssessmentService = async (
         throw notFound("Assessment not found.");
     }
 
-    await assertClassSubjectAccess(
+    await assertClassSubjectWriteAccess(
         user,
         assessment.classSubject
     );
@@ -491,7 +514,7 @@ export const bulkUpsertScoresService = async (
         );
     }
 
-    await assertClassSubjectAccess(
+    await assertClassSubjectWriteAccess(
         user,
         assessment.classSubject
     );
@@ -665,7 +688,7 @@ export const updateScoreService = async (
         throw notFound("Assessment score not found.");
     }
 
-    await assertClassSubjectAccess(
+    await assertClassSubjectWriteAccess(
         user,
         score.assessment.classSubject
     );
@@ -717,7 +740,7 @@ export const deleteScoreService = async (
         throw notFound("Assessment score not found.");
     }
 
-    await assertClassSubjectAccess(
+    await assertClassSubjectWriteAccess(
         user,
         score.assessment.classSubject
     );

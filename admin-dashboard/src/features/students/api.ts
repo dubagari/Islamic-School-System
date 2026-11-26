@@ -85,6 +85,7 @@ export type Student = {
   parentEmail?: string;
   relationship: string;
   currentLevel: string;
+  programs?: string[];
   previousMadrasa?: string;
   academicClass: AcademicClass | string | null;
   status: StudentStatus;

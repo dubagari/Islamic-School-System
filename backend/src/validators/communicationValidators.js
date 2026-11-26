@@ -126,6 +126,7 @@ export const notificationQuerySchema = z
                 "result",
                 "attendance",
                 "exam",
+                "lecture",
                 "system",
             ])
             .optional(),
@@ -145,6 +146,7 @@ export const broadcastNotificationSchema = z.object({
             "result",
             "attendance",
             "exam",
+            "lecture",
             "system",
         ])
         .optional(),

@@ -186,15 +186,19 @@ Create body requires `name`, `levelNumber`, and `section`.
 
 ### 4.3 Academic Sessions
 
-Base path: `/api/v2/academic-sessions` — Admin only.
+Base path: `/api/v2/academic-sessions`. Admin routes require authentication.
 
-| Method | Path | Description |
-| --- | --- | --- |
-| `POST` | `/` | Create a session |
-| `GET` | `/` | List sessions |
-| `GET` | `/:id` | Get one session |
-| `PATCH` | `/:id` | Update a session |
-| `DELETE` | `/:id` | Delete a session |
+| Method | Path | Access | Description |
+| --- | --- | --- | --- |
+| `GET` | `/public` | Public | List active sessions for admissions |
+| `POST` | `/` | Admin | Create a session |
+| `GET` | `/` | Authenticated | List sessions |
+| `GET` | `/:id` | Authenticated | Get one session |
+| `PATCH` | `/:id` | Admin | Update a session |
+| `DELETE` | `/:id` | Admin | Delete a session |
+
+`GET /public` returns only active sessions with `_id`, `name`, `startDate`,
+`endDate`, and `isCurrent`, sorted with the current session first.
 
 Create body requires `name`, `startDate`, and `endDate`. `isCurrent` and
 `isActive` are optional. Only one session should be current for new admissions
@@ -363,10 +367,19 @@ Create body:
   "parentPhone": "08030000001",
   "parentEmail": "ibrahim@example.com",
   "relationship": "Father",
-  "currentLevel": "Primary 5",
+  "academicSession": "66f1c9ab12a4d30012345678",
+  "programs": ["Quranic", "Arabic"],
   "previousMadrasa": "Optional"
 }
 ```
+
+`academicSession` is optional. When omitted, the current active session is
+assigned automatically (falling back to the most recent active session); when
+supplied, it must reference an active session. `programs` is required and
+accepts one or two unique values from `Arabic`, `Quranic`, and `Islamiya`.
+Valid pairs are `Arabic + Quranic` and
+`Islamiya + Quranic`; `Arabic + Islamiya` is rejected. `currentLevel` is optional
+and only used for legacy applications.
 
 List filters: `page`, `limit`, `search`, `status`, `paymentStatus`.
 
@@ -394,6 +407,10 @@ Cash body:
 Paystack initialize body: `amount` and optional `email`.
 Paystack verify body: `reference`.
 
+Successful payment does not auto-register new applications because registration
+requires an admin-selected class. Legacy applications with a resolvable
+`currentLevel` may still auto-register after payment.
+
 ### 5.3 Student Registration
 
 Base path: `/api/v2/student-registration` — Admin only.
@@ -402,8 +419,23 @@ Base path: `/api/v2/student-registration` — Admin only.
 | --- | --- | --- |
 | `POST` | `/:applicationId` | Register a paid, approved applicant as a student |
 
-Registration creates the student profile, registration number, and student user
-account. A registration number cannot be issued before payment confirmation.
+Body:
+
+```json
+{
+  "academicClass": "66f1c9ab12a4d30012345679"
+}
+```
+
+`academicClass` is required for new applications and must reference an active
+class. The service falls back to resolving a class from legacy `currentLevel`
+data when no class is supplied.
+
+Registration creates the student profile, registration number, student user
+account, and an active enrollment for the application academic session and
+selected class. The student login uses the default password `password` and must
+be changed at first login. Repeating registration returns the existing student.
+A registration number cannot be issued before payment confirmation.
 
 ### 5.4 Admission Photo Upload
 
@@ -426,6 +458,9 @@ Base path: `/api/v2/student-passwords` — Admin only.
 | Method | Path | Description |
 | --- | --- | --- |
 | `POST` | `/:studentId/reset` | Reset a student's password and require a change |
+
+The temporary password is set to `password`. The response returns the username
+and temporary password, and the student must change it at next login.
 
 ---
 
@@ -506,7 +541,9 @@ Base path: `/api/v2/teachers`
 
 Create body requires `firstName`, `lastName`, and `gender`. Contact,
 qualification, specialization, employment date, and employment type are
-optional.
+optional. New teacher accounts use the default password `password`; the
+response returns it under `login.defaultPassword` and requires a change at
+first login.
 
 Teacher statuses: `Active`, `Suspended`, `Retired`, `Resigned`, `Terminated`.
 
@@ -1105,7 +1142,72 @@ Send body:
 List query: `box=inbox|sent|all`, `isRead=true|false`, `search`, `page`,
 `limit`.
 
-### 11.3 Notifications
+### 11.3 Online Lectures
+
+Base path: `/api/v2/lectures`. Public lecture endpoints require no
+authentication; all other endpoints require an authenticated account.
+
+| Method | Path | Access | Description |
+| --- | --- | --- | --- |
+| `GET` | `/public` | Public | List published public lectures |
+| `GET` | `/public/:id` | Public | Get one published public lecture |
+| `GET` | `/options` | Admin, teacher | Classes/subjects available to the current user; teacher classes include `isClassTeacher` |
+| `GET` | `/student` | Student | List lectures visible to the authenticated student |
+| `GET` | `/student/:id` | Student | Get one lecture visible to the student |
+| `GET` | `/manage` | Admin, teacher | List lectures for management |
+| `POST` | `/` | Admin, teacher | Create a lecture |
+| `PATCH` | `/:id` | Admin, teacher | Update a lecture |
+| `POST` | `/:id/publish` | Admin, teacher | Publish a lecture |
+| `POST` | `/:id/cancel` | Admin, teacher | Cancel a lecture |
+
+Create body:
+
+```json
+{
+  "title": "Week 4 Tajweed Class",
+  "description": "Live revision of makharij.",
+  "visibility": "Private",
+  "lectureType": "Live",
+  "academicClass": "<academicClassId>",
+  "classSubject": "<classSubjectId>",
+  "presenter": "<teacherUserId>",
+  "startAt": "2026-11-25T17:00:00.000Z",
+  "endAt": "2026-11-25T18:00:00.000Z",
+  "youtubeUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+  "recordingUrl": "",
+  "isPublished": false
+}
+```
+
+`visibility` is `Public` or `Private`. `lectureType` is `Live` (default) or
+`Recorded`. Live lectures require `startAt` and `endAt`. Recorded lectures must
+omit the schedule and become available as soon as they are published.
+`academicClass` and `classSubject` are optional for admins; a class subject
+automatically supplies its class. Teachers must provide a class subject they
+actively teach, or a class they are class teacher of for a class-wide lecture.
+`presenter` defaults to the authenticated user and may only be changed by an
+admin. Provide either a YouTube URL or an 11-character video ID for `youtubeUrl`
+and, for live lectures, the optional `recordingUrl`. Uploaded video files are
+not supported.
+
+List query: `status=Scheduled|Live|Available|Ended|Cancelled`,
+`lectureType=Live|Recorded`, `visibility=Public|Private`, `academicClass`,
+`classSubject`, `search`, `page`, `limit`. Management and teacher lists also
+support `visibility` and scope filters. Teachers can read lectures for classes
+they supervise or teach in; create, update, publish, and cancel still require
+an assigned subject or class-teacher scope. Public and student lists exclude
+cancelled lectures.
+
+Lecture responses include `lectureType`, the derived `status`, `isLive`,
+`youtubeWatchUrl`, `youtubeEmbedUrl`, and, after a live lecture ends,
+`recordingUrl` and `recordingEmbedUrl`. Live status is one of `Scheduled`,
+`Live`, or `Ended`; recorded lectures use `Available` until cancelled.
+
+Publishing a private lecture creates one in-app notification per active
+eligible student for both live and recorded lectures. Public lectures are not
+announced through notifications.
+
+### 11.4 Notifications
 
 Base path: `/api/v2/notifications` — Authenticated, except broadcast is admin.
 
@@ -1131,7 +1233,7 @@ Broadcast body:
 ```
 
 Notification types: `announcement`, `message`, `fee`, `result`, `attendance`,
-`system`.
+`lecture`, and `system`.
 
 Automatic notifications are created for:
 
@@ -1140,6 +1242,7 @@ Automatic notifications are created for:
 - Newly recorded student absences
 - Published announcements
 - Direct messages
+- Published private lectures
 
 ---
 
@@ -1206,9 +1309,10 @@ Create body:
 }
 ```
 
-If `password` is omitted, a temporary password is generated and returned once in
-the response. The user must change it on next login. `super_admin` accounts
-are not forced to change their generated password.
+If `password` is omitted, the default temporary password `password` is set and
+returned once in the response for `admin` accounts. The user must change it on
+next login. `super_admin` accounts receive a random temporary password and are
+not forced to change it.
 
 Update body may include `fullName`, `email`, `isActive`, and
 `mustChangePassword`. A `super_admin` cannot be forced into a password
@@ -1223,10 +1327,12 @@ Password reset body:
 }
 ```
 
-If `newPassword` is omitted, a temporary password is generated and returned once
-in the response. The user must change it on next login. A `super_admin` is not
-forced through this password rotation. An admin cannot use this
-endpoint to reset their own password; use `/api/v2/auth/change-password`.
+If `newPassword` is omitted, the default temporary password `password` is set
+and returned once in the response for `admin`, `teacher`, and `student`
+accounts. The user must change it on next login. A `super_admin` receives a
+random temporary password and is not forced through this password rotation. An
+admin cannot use this endpoint to reset their own password; use
+`/api/v2/auth/change-password`.
 
 ### 13.2 System Settings
 
@@ -1295,7 +1401,7 @@ redacted from the stored request body.
 | --- | --- |
 | `super_admin` | All academic, admissions, finance, parent administration, reports, user administration, settings, audit, and system maintenance |
 | `admin` | Academic administration, admissions and admission payments, parent administration, non-finance reports, announcements/messages/notifications. No finance, user account management, settings, audit logs, or system maintenance |
-| `teacher` | Own profile/dashboard, assigned class subjects, assessments, scores, attendance, CBT authoring for assigned subjects, published result viewing |
+| `teacher` | Own profile/dashboard, class-level reading for supervised classes, assigned class subjects, attendance, assessments and CBT writes for assigned subjects, published result viewing |
 | `student` | Own profile/dashboard, own published results, report card, transcript, own attendance, own invoices/payments, CBT attempts and released results |
 | `parent` | Linked children's overview, attendance, published results, report card, transcript, invoices, payments, CBT attempt history and released results |
 

@@ -56,6 +56,7 @@ export type StudentProfile = {
   applicationNumber?: string;
   registrationNumber?: string;
   currentLevel?: string;
+  programs?: string[];
   academicClass?: ClassRef | string | null;
   status?: string;
   paymentStatus?: string;

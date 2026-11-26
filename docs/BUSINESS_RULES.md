@@ -12,8 +12,18 @@ building screens, reports, and automations.
 
 - An admission application can be submitted without authentication.
 - Required applicant details: first name, last name, gender, date of birth,
-  phone, address, parent/guardian name, parent/guardian phone, relationship, and
-  current level.
+  phone, address, parent/guardian name, parent/guardian phone, relationship,
+  and one or two admission programmes.
+- Programmes are `Arabic`, `Quranic`, and `Islamiya`. A single programme is
+  allowed. The only valid pairs are `Arabic + Quranic` and
+  `Islamiya + Quranic`; `Arabic + Islamiya` is rejected.
+- Public applications do not choose an academic session. The current active
+  session is assigned automatically, falling back to the most recently started
+  active session.
+- `currentLevel` is optional and retained only for legacy applications; public
+  applicants no longer provide it.
+- The assigned academic class is chosen by an admin during registration, not by
+  the applicant.
 - Middle name, email, parent email, and previous madrasa are optional.
 - A unique application number is generated for every application.
 - An application starts with status `Pending` and payment status `Pending`.
@@ -42,11 +52,18 @@ building screens, reports, and automations.
 
 - Only an admin can register an approved applicant.
 - An application must be approved and paid before registration.
+- The admin must select an active academic class during registration.
 - Registration creates the student profile and a unique registration number.
+- Registration copies the application programmes onto the student.
 - Registration creates a student user account where applicable.
+- Registration creates an active enrollment for the application academic
+  session and the selected class. Repeating registration is idempotent.
 - A registration number must never exist before payment.
 - A student account created through registration must change the password at
   first login.
+- Paystack success does not auto-register new applications because no class is
+  selected. Legacy applications with a resolvable `currentLevel` may still
+  auto-register after payment; otherwise an admin completes registration.
 
 ---
 
@@ -65,7 +82,10 @@ building screens, reports, and automations.
   `PASSWORD_CHANGE_REQUIRED` until the password is changed.
 - Changing a password requires the current password.
 - New passwords must be at least 8 characters.
-- Admin password resets set `mustChangePassword: true`.
+- Generated passwords and admin resets use the default password `password` for
+  `admin`, `teacher`, and `student` accounts and set `mustChangePassword: true`.
+- `super_admin` accounts receive a random temporary password on creation/reset
+  and are exempt from forced password rotation.
 - Admins cannot deactivate their own account.
 - Admins cannot use the admin reset endpoint on their own account; they must use
   the change-password endpoint.
@@ -113,9 +133,14 @@ building screens, reports, and automations.
 - A teacher assignment links a teacher **user** to a class subject.
 - The same teacher cannot be assigned twice to the same class subject.
 - Inactive assignments do not grant teacher access.
-- A teacher may access a class when they are:
+- A teacher may read class data when they are:
   - the class teacher of that class, or
   - actively assigned to at least one class subject in that class.
+- Class teachers may read all class subjects in their class, but may change
+  assessments, scores, CBT exams, results, and subject-specific lectures only
+  for class subjects they are actively assigned to teach.
+- Class-level attendance remains editable by teachers assigned to the class.
+  Class-wide private lectures may be created by the class teacher.
 
 ---
 
@@ -123,6 +148,8 @@ building screens, reports, and automations.
 
 - A student profile is created from an approved, paid admission application.
 - Registration numbers and application numbers are unique.
+- The admissions registration flow assigns the student to an active academic
+  session and class and creates the matching enrollment.
 - A student may have multiple enrollment records over time.
 - Only one enrollment should be active for a student in a given session.
 - Enrollment statuses are `Active`, `Completed`, `Transferred`, and `Withdrawn`.
@@ -269,6 +296,45 @@ building screens, reports, and automations.
 
 ---
 
+## 6B. Online Lectures
+
+- Lectures are delivered through YouTube links. File uploads are not supported.
+- Accepted inputs include `youtube.com/watch?v=`, `youtu.be/`, `youtube.com/live/`,
+  `youtube.com/embed/`, `youtube.com/shorts/`, and bare 11-character video IDs.
+- Private YouTube videos must be set to Unlisted; YouTube videos marked Private
+  cannot be embedded.
+- `lectureType` is `Live` or `Recorded`; missing values on older records are
+  treated as `Live`.
+- Live lectures require `startAt` and `endAt`, and `endAt` must be after
+  `startAt`. Recorded lectures have no schedule and are available immediately
+  after publication.
+- Live status is derived from the schedule and cancellation flag:
+  `Scheduled`, `Live`, `Ended`, or `Cancelled`. Recorded lectures use
+  `Available` until cancelled. No YouTube API polling is used.
+- Public lectures require publication and are visible on the school website
+  without authentication. Cancelled public lectures are not listed.
+- Private lectures require publication and are visible only to active enrolled
+  students. A private lecture with no class is visible to all active students;
+  a class-specific private lecture is visible only to that class.
+- Teachers may create and manage only private lectures. Subject-specific
+  lectures require an active teaching assignment for that class subject.
+  Class-wide lectures require the teacher to be the class teacher. Only
+  administrators may create public lectures or change the presenter.
+- A class subject automatically determines the lecture's class. The selected
+  class and class subject must match.
+- Cancelling a lecture removes it from public and student feeds while preserving
+  it for management.
+- For live lectures, a recording link may be added separately and becomes
+  visible to students and the public after the lecture ends. Management users
+  can always see it. Recorded lectures use their main YouTube URL as the
+  recording.
+- Publishing a private live or recorded lecture sends one in-app notification
+  per eligible active student. Public lectures do not create notifications.
+- Notifications are not sent on update, cancellation, or for reminders.
+- Lecture access does not record attendance or participation.
+
+---
+
 ## 7. Finance
 
 ### Fee structures
@@ -366,9 +432,9 @@ building screens, reports, and automations.
 - Users can delete their own notifications.
 - Admin roles can broadcast notifications by role or explicit user list.
 - Notification types are `announcement`, `message`, `fee`, `result`,
-  `attendance`, and `system`.
+  `attendance`, `lecture`, and `system`.
 - Automatic notifications are created for published results, fee payments,
-  payment reversals, and newly recorded absences.
+  payment reversals, newly recorded absences, and published private lectures.
 
 ---
 
@@ -399,7 +465,9 @@ building screens, reports, and automations.
 - At least one active `super_admin` account must always remain, and an
   administrator cannot deactivate their own account.
 - User accounts are soft-deactivated; historical records remain.
-- Admin password resets require a password change on next login.
+- Admin, teacher, and student password resets use the default password
+  `password` and require a change on next login. Super admin resets use a random
+  temporary password.
 - System settings are stored as key/value pairs with category, description, and
   public visibility flag.
 - Only public settings are exposed without authentication.

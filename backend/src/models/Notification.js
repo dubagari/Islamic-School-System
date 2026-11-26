@@ -30,6 +30,7 @@ const notificationSchema = new mongoose.Schema(
                 "result",
                 "attendance",
                 "exam",
+                "lecture",
                 "system",
             ],
             default: "system",

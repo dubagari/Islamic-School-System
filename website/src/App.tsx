@@ -18,6 +18,11 @@ const ApplicationStatusPage = lazyNamed(
   "ApplicationStatusPage",
 );
 const NewsPage = lazyNamed(() => import("@/pages/NewsPage"), "NewsPage");
+const LecturesPage = lazyNamed(() => import("@/pages/LecturesPage"), "LecturesPage");
+const LectureDetailPage = lazyNamed(
+  () => import("@/pages/LectureDetailPage"),
+  "LectureDetailPage",
+);
 const ContactPage = lazyNamed(() => import("@/pages/ContactPage"), "ContactPage");
 
 export default function App() {
@@ -31,6 +36,8 @@ export default function App() {
         <Route path="/apply" element={<ApplyPage />} />
         <Route path="/application-status" element={<ApplicationStatusPage />} />
         <Route path="/news" element={<NewsPage />} />
+        <Route path="/lectures" element={<LecturesPage />} />
+        <Route path="/lectures/:id" element={<LectureDetailPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

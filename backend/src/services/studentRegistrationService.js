@@ -4,8 +4,10 @@ import AcademicClass from "../models/AcademicClass.js";
 import AcademicLevel from "../models/AcademicLevel.js";
 import AdmissionApplication from "../models/AdmissionApplication.js";
 import Student from "../models/Student.js";
+import StudentEnrollment from "../models/StudentEnrollment.js";
 import User from "../models/User.js";
 
+import { DEFAULT_ACCOUNT_PASSWORD } from "../constants/defaultPasswords.js";
 import { escapeRegex } from "../utils/search.js";
 import {
     generateStudentRegistrationNumber,
@@ -67,7 +69,7 @@ export const resolveAcademicClassForLevel = async (
 // Default student login
 // ======================================================
 
-export const DEFAULT_STUDENT_PASSWORD = "password";
+export const DEFAULT_STUDENT_PASSWORD = DEFAULT_ACCOUNT_PASSWORD;
 
 export const buildStudentLogin = (registrationNumber) => ({
     username: registrationNumber,
@@ -83,7 +85,7 @@ export const buildStudentLogin = (registrationNumber) => ({
 // ======================================================
 
 export const completeStudentRegistrationService =
-    async (applicationId) => {
+    async (applicationId, { academicClass } = {}) => {
 
         // --------------------------------------------------
         // 1. Load application and verify prerequisites
@@ -193,7 +195,30 @@ export const completeStudentRegistrationService =
         // 4. Create student
         // --------------------------------------------------
 
-        const matchedClass = await resolveAcademicClassForLevel(application.currentLevel);
+        const selectedClass = academicClass
+            ? await AcademicClass.findOne({
+                  _id: academicClass,
+                  isActive: true,
+              })
+            : null;
+
+        if (academicClass && !selectedClass) {
+            throw new Error(
+                "The selected academic class was not found or is inactive."
+            );
+        }
+
+        const matchedClass =
+            selectedClass ||
+            (await resolveAcademicClassForLevel(
+                application.currentLevel
+            ));
+
+        if (!matchedClass) {
+            throw new Error(
+                "Select an academic class to complete registration."
+            );
+        }
 
         const student =
             await Student.create({
@@ -212,9 +237,12 @@ export const completeStudentRegistrationService =
                 parentPhone: application.parentPhone,
                 parentEmail: application.parentEmail,
                 relationship: application.relationship,
-                currentLevel: application.currentLevel,
+                currentLevel:
+                    matchedClass.name ||
+                    application.currentLevel,
+                programs: application.programs || [],
                 previousMadrasa: application.previousMadrasa,
-                academicClass: matchedClass?._id || null,
+                academicClass: matchedClass._id,
                 status: "Active",
                 paymentStatus: "Paid",
                 paidAt: application.paidAt,
@@ -255,17 +283,55 @@ export const completeStudentRegistrationService =
         await student.save();
 
         // --------------------------------------------------
-        // 7. Re-fetch the application to expose the claimed
+        // 7. Enroll the student in the application session.
+        // --------------------------------------------------
+
+        let enrollment = null;
+
+        if (application.academicSession) {
+            enrollment =
+                await StudentEnrollment.findOneAndUpdate(
+                    {
+                        student: student._id,
+                        academicSession:
+                            application.academicSession,
+                    },
+                    {
+                        $setOnInsert: {
+                            academicClass: matchedClass._id,
+                            status: "Active",
+                            enrollmentDate: new Date(),
+                            isActive: true,
+                        },
+                    },
+                    {
+                        new: true,
+                        upsert: true,
+                        setDefaultsOnInsert: true,
+                    }
+                )
+                    .populate("academicSession")
+                    .populate("academicClass");
+        }
+
+        // --------------------------------------------------
+        // 8. Re-fetch the application to expose the claimed
         //    registration number to admin/payments flows.
         // --------------------------------------------------
 
         const updatedApplication =
-            await AdmissionApplication.findById(application._id);
+            await AdmissionApplication.findById(
+                application._id
+            ).populate(
+                "academicSession",
+                "name startDate endDate isCurrent isActive"
+            );
 
         return {
             student,
             application: updatedApplication,
-            academicClass: matchedClass || null,
+            academicClass: matchedClass,
+            enrollment,
             login,
         };
     };

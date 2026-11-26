@@ -580,7 +580,7 @@ function CreateAdminDialog({ open, onClose, onCreated }: CreateAdminDialogProps)
                 {created.temporaryPassword}
               </pre>
               <p className="text-xs text-ink-500">
-                A temporary password was generated because no password was supplied.
+                The default temporary password was used because no password was supplied.
               </p>
             </>
           )}
@@ -673,7 +673,7 @@ function CreateAdminDialog({ open, onClose, onCreated }: CreateAdminDialogProps)
           </div>
           <div className="mt-3">
             <InputField
-              label="Password (leave blank to generate a temporary one)"
+              label="Password (leave blank to use the default password)"
               type="password"
               error={fieldErrors.password}
               value={password}
@@ -832,7 +832,7 @@ function ResetPasswordDialog({ target, result, onResult, onClose }: ResetPasswor
     if (!target) return;
 
     try {
-      // No newPassword → the server generates a temporary password.
+      // No newPassword → the server sets the default temporary password.
       const response = await resetUserPassword({ id: target._id }).unwrap();
       onResult(response.data);
     } catch {
@@ -847,7 +847,7 @@ function ResetPasswordDialog({ target, result, onResult, onClose }: ResetPasswor
       <Dialog
         open
         onClose={onClose}
-        title="Temporary password generated"
+        title="Temporary password set"
         description={`Password reset for ${result.user.fullName} (@${result.user.username})`}
         footer={
           <Button onClick={onClose}>Close</Button>
@@ -878,7 +878,9 @@ function ResetPasswordDialog({ target, result, onResult, onClose }: ResetPasswor
         onClose={onClose}
         onConfirm={() => void handleConfirm()}
         title="Reset password"
-        description={`A new temporary password will be generated for ${target.fullName} (@${target.username}).${
+        description={`${target.role === "super_admin"
+          ? "A new random temporary password will be generated"
+          : "The default temporary password will be set"} for ${target.fullName} (@${target.username}).${
           target.role === "super_admin"
             ? " Super admins are not forced to change the generated password."
             : " The current password stops working and the user must change the temporary password at next sign-in."

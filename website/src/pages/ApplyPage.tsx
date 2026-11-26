@@ -7,7 +7,7 @@ import { PageHero } from "@/pages/AboutPage";
 import { Spinner } from "@/components/PageLoader";
 import { school } from "@/content/site";
 import { apiErrorMessage, apiFetch, apiUpload, applicationPdfUrl, ACCEPTED_PHOTO_TYPES, MAX_PHOTO_BYTES, type UploadPayload } from "@/lib/api";
-import { InputField, SelectField, TextareaField } from "@/components/Fields";
+import { CheckboxField, InputField, SelectField, TextareaField } from "@/components/Fields";
 import { cn } from "@/lib/cn";
 
 type ApplicationForm = {
@@ -23,7 +23,7 @@ type ApplicationForm = {
   parentPhone: string;
   parentEmail: string;
   relationship: string;
-  currentLevel: string;
+  programs: string[];
   previousMadrasa: string;
 };
 
@@ -40,7 +40,7 @@ const initialForm: ApplicationForm = {
   parentPhone: "",
   parentEmail: "",
   relationship: "",
-  currentLevel: "",
+  programs: [],
   previousMadrasa: "",
 };
 
@@ -107,10 +107,35 @@ export function ApplyPage() {
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const set = (key: keyof ApplicationForm) =>
+  const set = (key: keyof Omit<ApplicationForm, "programs">) =>
     (event: { target: { value: string } }) => {
       setForm((prev) => ({ ...prev, [key]: event.target.value }));
     };
+
+  const toggleProgram = (program: string) => {
+    setForm((prev) => {
+      const selected = prev.programs.includes(program);
+      const programs = selected
+        ? prev.programs.filter((item) => item !== program)
+        : [...prev.programs, program];
+      return { ...prev, programs };
+    });
+    setFieldErrors((prev) => {
+      if (!prev.programs) return prev;
+      const next = { ...prev };
+      delete next.programs;
+      return next;
+    });
+  };
+
+  const isProgramDisabled = (program: string) => {
+    if (form.programs.includes(program)) return false;
+    if (form.programs.length >= 2) return true;
+    const wouldPairArabicAndIslamiya =
+      (program === "Arabic" && form.programs.includes("Islamiya")) ||
+      (program === "Islamiya" && form.programs.includes("Arabic"));
+    return wouldPairArabicAndIslamiya;
+  };
 
   const clearPhoto = () => {
     setPhoto(null);
@@ -147,7 +172,16 @@ export function ApplyPage() {
     if (!form.parentPhone.trim()) errors.parentPhone = "Parent phone is required.";
     if (form.parentEmail && !/^\S+@\S+\.\S+$/.test(form.parentEmail.trim())) errors.parentEmail = "Invalid parent email address.";
     if (!form.relationship.trim()) errors.relationship = "Relationship is required.";
-    if (!form.currentLevel.trim()) errors.currentLevel = "Current level is required.";
+    if (form.programs.length === 0) {
+      errors.programs = "Select at least one programme.";
+    } else if (form.programs.length > 2) {
+      errors.programs = "Select at most two programmes.";
+    } else if (
+      form.programs.includes("Arabic") &&
+      form.programs.includes("Islamiya")
+    ) {
+      errors.programs = "Arabic and Islamiya can only be combined with Quranic, not with each other.";
+    }
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -186,7 +220,7 @@ export function ApplyPage() {
           parentPhone: form.parentPhone.trim(),
           parentEmail: form.parentEmail.trim() || undefined,
           relationship: form.relationship.trim(),
-          currentLevel: form.currentLevel.trim(),
+          programs: form.programs,
           previousMadrasa: form.previousMadrasa.trim() || undefined,
           photoUrl,
         }),
@@ -335,22 +369,42 @@ export function ApplyPage() {
                 <InputField label="Email (optional)" type="email" value={form.email} onChange={set("email")} error={fieldErrors.email} autoComplete="email" />
               </div>
               <TextareaField label="Home address" required rows={2} value={form.address} onChange={set("address")} error={fieldErrors.address} maxLength={500} />
-              <div className="grid gap-4 sm:grid-cols-2">
-                <SelectField label="Current level / class" required value={form.currentLevel} onChange={set("currentLevel")} error={fieldErrors.currentLevel}>
-                  <option value="">Select level…</option>
-                  {school.levels.map((level) => (
-                    <option key={level} value={level}>
-                      {level}
-                    </option>
+              <InputField
+                label="Previous madrasa (optional)"
+                value={form.previousMadrasa}
+                onChange={set("previousMadrasa")}
+                hint="Leave empty if this is the child's first school."
+              />
+
+              <fieldset className="grid gap-2.5">
+                <legend className="text-[13px] font-semibold text-ink-800">
+                  Programme(s)
+                  <span className="ms-0.5 text-red-600" aria-hidden>*</span>
+                  <span className="sr-only"> (required)</span>
+                  <span className="ms-2 text-[11px] font-normal text-ink-400">
+                    Choose one, or combine Quranic with one other.
+                  </span>
+                </legend>
+                <div className="grid gap-2.5 sm:grid-cols-3">
+                  {school.admissionPrograms.map((program) => (
+                    <CheckboxField
+                      key={program.value}
+                      label={program.label}
+                      description={program.text}
+                      checked={form.programs.includes(program.value)}
+                      onChange={() => toggleProgram(program.value)}
+                      disabled={
+                        submitting || isProgramDisabled(program.value)
+                      }
+                    />
                   ))}
-                </SelectField>
-                <InputField
-                  label="Previous madrasa (optional)"
-                  value={form.previousMadrasa}
-                  onChange={set("previousMadrasa")}
-                  hint="Leave empty if this is the child's first school."
-                />
-              </div>
+                </div>
+                {fieldErrors.programs && (
+                  <p className="text-[11px] font-medium text-red-700" role="alert">
+                    {fieldErrors.programs}
+                  </p>
+                )}
+              </fieldset>
 
               {/* Passport photo */}
               <div className="rounded-card border border-ink-100 bg-forest-50/50 p-4">

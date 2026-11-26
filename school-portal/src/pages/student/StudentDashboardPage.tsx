@@ -4,6 +4,7 @@ import {
   CalendarDays,
   GraduationCap,
   ScrollText,
+  Video,
   Wallet,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -31,6 +32,13 @@ const quickLinks = [
     label: "View results",
     path: "/student/results",
     icon: <BookOpenCheck className="size-4" aria-hidden />,
+  },
+  {
+    title: "Online lectures",
+    description: "Join live classes and watch recorded lessons.",
+    label: "View lectures",
+    path: "/student/lectures",
+    icon: <Video className="size-4" aria-hidden />,
   },
   {
     title: "My attendance",

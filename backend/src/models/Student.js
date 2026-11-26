@@ -1,6 +1,8 @@
 
 import mongoose from "mongoose";
 
+import { ADMISSION_PROGRAMS } from "../constants/admissionPrograms.js";
+
 const studentSchema = new mongoose.Schema(
     {
         // ==================================================
@@ -126,8 +128,18 @@ const studentSchema = new mongoose.Schema(
 
         currentLevel: {
             type: String,
-            required: true,
             trim: true,
+            default: "",
+        },
+
+        programs: {
+            type: [
+                {
+                    type: String,
+                    enum: ADMISSION_PROGRAMS,
+                },
+            ],
+            default: [],
         },
 
         previousMadrasa: {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BadgeCheck, Ban, WandSparkles } from "lucide-react";
 
 import { Alert } from "@/components/ui/Alert";
@@ -886,7 +886,57 @@ function GenerateInvoicesDialog({
   );
   const semesterOptions = semesters.data?.data ?? [];
 
-  const valid = session !== "" && semester !== "" && classId !== "";
+  useEffect(() => {
+    if (!open) return;
+    setSession(preset?.academicSession ?? "");
+    setSemester(preset?.academicSemester ?? "");
+    setClassId(preset?.academicClass ?? "");
+    setDueDate("");
+    setNotes("");
+    setFormError(null);
+  }, [
+    open,
+    preset?.academicSession,
+    preset?.academicSemester,
+    preset?.academicClass,
+  ]);
+
+  const feeStructuresQuery = useGetFeeStructuresQuery(
+    session && semester
+      ? {
+          academicSession: session,
+          academicSemester: semester,
+          isActive: "true",
+          limit: 200,
+        }
+      : undefined,
+    { skip: !session || !semester },
+  );
+
+  const feeStructures = useMemo(
+    () => feeStructuresQuery.data?.data ?? [],
+    [feeStructuresQuery.data?.data],
+  );
+
+  const eligibleClasses = useMemo(() => {
+    if (!session || !semester) return classes;
+
+    const classIds = new Set(
+      feeStructures.map((fee) => refIdOrEmpty(fee.academicClass)),
+    );
+
+    return classes.filter((entry) => classIds.has(entry._id));
+  }, [classes, feeStructures, session, semester]);
+
+  const classFeeStructures = feeStructures.filter(
+    (fee) => refIdOrEmpty(fee.academicClass) === classId,
+  );
+
+  const valid =
+    session !== "" &&
+    semester !== "" &&
+    classId !== "" &&
+    classFeeStructures.length > 0;
 
   if (!open) return null;
 
@@ -936,6 +986,7 @@ function GenerateInvoicesDialog({
           onChange={(e) => {
             setSession(e.target.value);
             setSemester("");
+            setClassId("");
           }}
         >
           <option value="">Select session…</option>
@@ -951,7 +1002,10 @@ function GenerateInvoicesDialog({
           label="Academic semester"
           required
           value={semester}
-          onChange={(e) => setSemester(e.target.value)}
+          onChange={(e) => {
+            setSemester(e.target.value);
+            setClassId("");
+          }}
         >
           <option value="">Select semester…</option>
           {semesterOptions.map((s) => (
@@ -965,11 +1019,21 @@ function GenerateInvoicesDialog({
         <SelectField
           label="Academic class"
           required
+          hint={
+            session && semester
+              ? "Only classes with active fee structures for this session and semester are listed."
+              : "Select a session and semester first."
+          }
           value={classId}
           onChange={(e) => setClassId(e.target.value)}
+          disabled={!session || !semester || feeStructuresQuery.isLoading}
         >
-          <option value="">Select class…</option>
-          {classes.map((c) => (
+          <option value="">
+            {session && semester && feeStructuresQuery.isLoading
+              ? "Loading classes…"
+              : "Select class…"}
+          </option>
+          {eligibleClasses.map((c) => (
             <option key={c._id} value={c._id}>
               {c.name}
             </option>
@@ -991,6 +1055,36 @@ function GenerateInvoicesDialog({
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
         />
+
+        {feeStructuresQuery.isError && (
+          <Alert tone="error" title="Could not load fee structures">
+            Try again after refreshing the page.
+          </Alert>
+        )}
+
+        {session &&
+          semester &&
+          !feeStructuresQuery.isLoading &&
+          feeStructures.length === 0 && (
+            <Alert tone="warning" title="No active fee structures">
+              Create an active fee structure for this session and semester
+              before generating invoices.
+            </Alert>
+          )}
+
+        {classId && classFeeStructures.length === 0 && (
+          <Alert tone="warning" title="No active fee structures for this class">
+            Choose a class from the list, or create a fee structure for it first.
+          </Alert>
+        )}
+
+        {classFeeStructures.length > 0 && (
+          <Alert tone="info" title="Invoice items">
+            {classFeeStructures.length} active fee structure
+            {classFeeStructures.length === 1 ? "" : "s"} will be added to each
+            generated invoice.
+          </Alert>
+        )}
 
         {formError && (
           <Alert tone="error" title="Could not generate invoices">

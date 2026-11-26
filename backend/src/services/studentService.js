@@ -277,6 +277,8 @@ export const getStudentDashboardService = async (    userId) => {
                 student.applicationNumber,
             currentLevel:
                 student.currentLevel,
+            programs:
+                student.programs || [],
             academicClass:
                 student.academicClass,
             status:

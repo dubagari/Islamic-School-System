@@ -180,6 +180,7 @@ export const baseApi = createApi({
     "Finance",
     "Parents",
     "Announcements",
+    "Lectures",
     "Notifications",
     "Messages",
     "Reports",

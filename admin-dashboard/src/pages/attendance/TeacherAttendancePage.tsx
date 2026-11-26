@@ -13,6 +13,7 @@ import { StatCard, StatGrid } from "@/components/ui/StatCard";
 
 import { useAppSelector } from "@/app/hooks";
 import { selectCurrentUser } from "@/features/auth/authSlice";
+import { isAdminRole } from "@/lib/roles";
 import {
   useBulkMarkTeacherAttendanceMutation,
   useGetTeacherAttendanceSummaryQuery,
@@ -58,7 +59,7 @@ export function TeacherAttendancePage() {
   const user = useAppSelector(selectCurrentUser);
   const role = user?.role;
 
-  if (role && role !== "admin") {
+  if (role && !isAdminRole(role)) {
     return (
       <div>
         <PageHeader title="Teacher Attendance" arabic="حضور المعلمين" />

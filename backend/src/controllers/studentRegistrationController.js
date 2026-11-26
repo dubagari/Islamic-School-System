@@ -13,7 +13,11 @@ export const completeStudentRegistrationController =
 
             const result =
                 await completeStudentRegistrationService(
-                    applicationId
+                    applicationId,
+                    {
+                        academicClass:
+                            req.body?.academicClass,
+                    }
                 );
 
             res.status(201).json({

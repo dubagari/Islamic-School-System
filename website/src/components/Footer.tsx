@@ -39,6 +39,7 @@ export function Footer() {
                 ["/about", "About the madrasa"],
                 ["/academics", "Academics"],
                 ["/admissions", "Admissions"],
+                ["/lectures", "Online lectures"],
                 ["/news", "News & events"],
                 ["/application-status", "Check application status"],
               ] as const

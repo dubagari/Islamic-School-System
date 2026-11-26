@@ -60,6 +60,23 @@ export const school = {
     "Nisful Tamheedi",
     "Thanawiyya",
   ],
+  admissionPrograms: [
+    {
+      value: "Arabic",
+      label: "Arabic",
+      text: "Arabic language, grammar, and conversation.",
+    },
+    {
+      value: "Quranic",
+      label: "Quranic",
+      text: "Qur'an memorization, tajweed, and revision.",
+    },
+    {
+      value: "Islamiya",
+      label: "Islamiya",
+      text: "Islamic sciences and foundational studies.",
+    },
+  ],
   admissionsSteps: [
     {
       title: "Submit an application",
@@ -151,8 +168,8 @@ export const adminUrl = (path = "/") =>
   `${ADMIN_BASE_URL.replace(/\/+$/, "")}${path}`;
 
 export const portalLinks = {
-  portal: portalUrl("/student"),
-  portalTeacher: portalUrl("/teacher"),
+  portal: portalUrl("/login"),
+  portalTeacher: portalUrl("/login"),
   admin: adminUrl("/"),
 };
 

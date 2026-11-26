@@ -10,6 +10,7 @@ import {
   MonitorCheck,
   ScrollText,
   Users,
+  Video,
   Wallet,
 } from "lucide-react";
 
@@ -35,6 +36,7 @@ export const teacherNav: NavGroup[] = [
       { label: "Assessments", path: "/teacher/assessments", icon: BookOpen },
       { label: "Results", path: "/teacher/results", icon: FileText },
       { label: "CBT", path: "/teacher/cbt", icon: MonitorCheck },
+      { label: "Online Lectures", path: "/teacher/lectures", icon: Video },
     ],
   },
   {
@@ -54,6 +56,7 @@ export const studentNav: NavGroup[] = [
       { label: "Dashboard", path: "/student", icon: LayoutDashboard },
       { label: "My Results", path: "/student/results", icon: FileText },
       { label: "CBT Exams", path: "/student/cbt", icon: MonitorCheck },
+      { label: "Online Lectures", path: "/student/lectures", icon: Video },
       { label: "My Attendance", path: "/student/attendance", icon: ClipboardCheck },
     ],
   },

@@ -13,6 +13,7 @@ import { StatCard, StatGrid } from "@/components/ui/StatCard";
 
 import { useAppSelector } from "@/app/hooks";
 import { selectCurrentUser } from "@/features/auth/authSlice";
+import { isAdminRole } from "@/lib/roles";
 import {
   useListMyChildrenQuery,
   useBulkMarkAttendanceMutation,
@@ -89,7 +90,7 @@ function rosterName(student: unknown): string {
 export function AttendancePage() {
   const user = useAppSelector(selectCurrentUser);
   const role = user?.role;
-  const canMark = role === "admin" || role === "teacher";
+  const canMark = isAdminRole(role) || role === "teacher";
 
   return (
     <div>

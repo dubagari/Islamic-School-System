@@ -1,5 +1,18 @@
 import { z } from "zod";
 
+import {
+    ADMISSION_PROGRAMS,
+    isValidAdmissionProgramSelection,
+} from "../constants/admissionPrograms.js";
+import { objectId } from "./common.js";
+
+const admissionPrograms = z
+    .array(z.enum(ADMISSION_PROGRAMS))
+    .refine(
+        isValidAdmissionProgramSelection,
+        "Select one programme, or combine Quranic with Arabic or Islamiya."
+    );
+
 const baseApplication = {
     firstName: z.string().trim().min(1, "First name is required.").max(100),
     middleName: z.string().trim().max(100).optional(),
@@ -19,7 +32,9 @@ const baseApplication = {
     parentPhone: z.string().trim().min(1, "Parent phone is required.").max(30),
     parentEmail: z.string().trim().email("Invalid parent email address.").optional().or(z.literal("")),
     relationship: z.string().trim().min(1, "Relationship is required.").max(100),
-    currentLevel: z.string().trim().min(1, "Current level is required.").max(100),
+    academicSession: objectId.optional(),
+    programs: admissionPrograms,
+    currentLevel: z.string().trim().max(100).optional(),
     previousMadrasa: z.string().trim().max(200).optional(),
     photoUrl: z
         .string()
@@ -37,6 +52,10 @@ export const updateAdmissionApplicationSchema = z
 
 export const rejectAdmissionApplicationSchema = z.object({
     reason: z.string().trim().max(500).optional(),
+});
+
+export const completeStudentRegistrationSchema = z.object({
+    academicClass: objectId.optional(),
 });
 
 export const admissionLookupQuerySchema = z

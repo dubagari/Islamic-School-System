@@ -43,6 +43,7 @@ import financeRoutes from "./routes/financeRoutes.js";
 import parentAdminRoutes from "./routes/parentAdminRoutes.js";
 import parentPortalRoutes from "./routes/parentPortalRoutes.js";
 import announcementRoutes from "./routes/announcementRoutes.js";
+import lectureRoutes from "./routes/lectureRoutes.js";
 import messageRoutes from "./routes/messageRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import reportsRoutes from "./routes/reportsRoutes.js";
@@ -66,6 +67,10 @@ const allowedOrigins = (process.env.CORS_ORIGINS || "")
     .map((origin) => origin.trim())
     .filter(Boolean);
 
+const isDevelopment = process.env.NODE_ENV !== "production";
+const localOriginPattern =
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
+
 app.use(
     cors({
         origin: (origin, callback) => {
@@ -75,6 +80,12 @@ app.use(
             }
 
             if (allowedOrigins.includes(origin)) {
+                return callback(null, true);
+            }
+
+            // Frontend dev servers may use a different port than the
+            // configured origins (Vite increments when a port is busy).
+            if (isDevelopment && localOriginPattern.test(origin)) {
                 return callback(null, true);
             }
 
@@ -175,6 +186,7 @@ app.use("/api/v2/finance", financeRoutes);
 app.use("/api/v2/parents", parentAdminRoutes);
 app.use("/api/v2/parent", parentPortalRoutes);
 app.use("/api/v2/announcements", announcementRoutes);
+app.use("/api/v2/lectures", lectureRoutes);
 app.use("/api/v2/messages", messageRoutes);
 app.use("/api/v2/notifications", notificationRoutes);
 app.use("/api/v2/reports", reportsRoutes);

@@ -5,6 +5,7 @@ import {
   CalendarCheck2,
   ClipboardList,
   Users,
+  Video,
 } from "lucide-react";
 
 import { Alert } from "@/components/ui/Alert";
@@ -58,6 +59,15 @@ export function TeacherDashboardPage() {
           teacher?.specialization
             ? `${teacher.employmentType ?? "Teacher"} · ${teacher.specialization}`
             : "Your teaching dashboard — classes, attendance, assessments, and results."
+        }
+        actions={
+          <Button
+            size="sm"
+            icon={<Video className="size-4" aria-hidden />}
+            onClick={() => navigate("/teacher/lectures")}
+          >
+            Online lectures
+          </Button>
         }
       />
 

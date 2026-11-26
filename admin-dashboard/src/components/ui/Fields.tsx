@@ -205,6 +205,45 @@ export function SelectField({
   );
 }
 
+export function CheckboxField({
+  label,
+  description,
+  className,
+  ...rest
+}: InputHTMLAttributes<HTMLInputElement> & {
+  label: string;
+  description?: string;
+}) {
+  const id = useId();
+
+  return (
+    <label
+      htmlFor={id}
+      className={cn(
+        "flex cursor-pointer items-start gap-3 rounded-lg border border-ink-200 bg-white p-3 text-sm transition-colors hover:border-primary-500",
+        rest.disabled && "cursor-not-allowed opacity-50",
+        rest.checked && "border-primary-500 bg-primary-500/5",
+        className,
+      )}
+    >
+      <input
+        id={id}
+        type="checkbox"
+        className="mt-0.5 size-4 shrink-0 rounded border-ink-300 text-primary-600 focus:ring-primary-500"
+        {...rest}
+      />
+      <span className="min-w-0">
+        <span className="block font-medium text-ink-900">{label}</span>
+        {description && (
+          <span className="mt-0.5 block text-xs leading-relaxed text-ink-500">
+            {description}
+          </span>
+        )}
+      </span>
+    </label>
+  );
+}
+
 type FieldsetProps = FieldsetHTMLAttributes<HTMLFieldSetElement> & {
   legend: ReactNode;
 };

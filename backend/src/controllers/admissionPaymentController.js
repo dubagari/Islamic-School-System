@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 
 import { buildAdmissionLetterPdf } from "../services/admissionPdfService.js";
-import { getSchoolFeeAmount } from "../services/financeService.js";
+import { getSchoolFeeAmountForPrograms } from "../services/financeService.js";
 import {
     confirmCashPaymentService,
     getAdmissionLetterByPhoneService,
@@ -72,7 +72,9 @@ export const getAdmissionPaymentLetterController = async (
             phone: String(phone ?? ""),
         });
 
-        const schoolFee = await getSchoolFeeAmount();
+        const schoolFee = await getSchoolFeeAmountForPrograms(
+            application.programs
+        );
 
         const pdf = await buildAdmissionLetterPdf(application, {
             schoolFee,

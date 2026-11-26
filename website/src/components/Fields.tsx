@@ -184,6 +184,53 @@ export function TextareaField({
   );
 }
 
+export function CheckboxField({
+  label,
+  description,
+  checked,
+  onChange,
+  disabled,
+  className,
+}: {
+  label: string;
+  description?: string;
+  checked: boolean;
+  onChange: (event: { target: { checked: boolean } }) => void;
+  disabled?: boolean;
+  className?: string;
+}) {
+  const htmlId = useId();
+
+  return (
+    <label
+      htmlFor={htmlId}
+      className={cn(
+        "flex cursor-pointer items-start gap-3 rounded-lg border border-ink-200 bg-white p-3 text-sm transition-colors hover:border-primary-600",
+        disabled && "cursor-not-allowed opacity-50 hover:border-ink-200",
+        checked && "border-primary-600 bg-primary-700/5",
+        className,
+      )}
+    >
+      <input
+        id={htmlId}
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event)}
+        disabled={disabled}
+        className="mt-0.5 size-4 shrink-0 rounded border-ink-300 text-primary-700 focus:ring-primary-600"
+      />
+      <span className="min-w-0">
+        <span className="block font-semibold text-ink-900">{label}</span>
+        {description && (
+          <span className="mt-0.5 block text-[11px] leading-relaxed text-ink-500">
+            {description}
+          </span>
+        )}
+      </span>
+    </label>
+  );
+}
+
 export function Fieldset({
   legend,
   className,

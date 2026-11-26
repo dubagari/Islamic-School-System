@@ -197,6 +197,17 @@ const fullName = (application) =>
         .filter(Boolean)
         .join(" ");
 
+const sessionName = (application) =>
+    application.academicSession?.name ||
+    application.academicSession ||
+    null;
+
+const programLabel = (application) =>
+    Array.isArray(application.programs) &&
+    application.programs.length > 0
+        ? application.programs.join(" + ")
+        : null;
+
 export const buildAdmissionApplicationPdf = async (application) => {
     const photo = await loadPhoto(application.photoUrl);
 
@@ -359,9 +370,17 @@ export const buildAdmissionApplicationPdf = async (application) => {
     y = sectionTitle(doc, "Academic details", y);
     y = fieldPair(
         doc,
-        { label: "Current level / class", value: application.currentLevel },
-        { label: "Previous madrasa", value: application.previousMadrasa },
+        { label: "Academic session", value: sessionName(application) },
+        { label: "Programme(s)", value: programLabel(application) },
         y
+    );
+    y = field(
+        doc,
+        "Previous madrasa",
+        application.previousMadrasa,
+        MARGIN,
+        y,
+        CONTENT_WIDTH
     );
 
     y = sectionTitle(doc, "Parent / guardian", y);
@@ -539,7 +558,7 @@ export const buildAdmissionLetterPdf = async (
 
     paragraph(`Dear ${display(application.parentName)},`);
     paragraph(
-        `Alhamdulillah. We are pleased to inform you that ${fullName(application)} has been offered admission into the ${display(application.currentLevel)} class of Darul Ulum Islamic School, based on the application '${display(application.applicationNumber)}',${
+        `Alhamdulillah. We are pleased to inform you that ${fullName(application)} has been offered admission into the ${display(programLabel(application))} programme for the ${display(sessionName(application))} academic session at Darul Ulum Islamic School, based on the application '${display(application.applicationNumber)}',${
             application.registrationNumber
                 ? ` and has since been registered under registration number ${display(application.registrationNumber)}.`
                 : "."
@@ -552,7 +571,7 @@ export const buildAdmissionLetterPdf = async (
     );
     paragraph(
         schoolFee > 0
-            ? `School fees for the ${display(application.currentLevel)} class are NGN ${Number(schoolFee).toLocaleString()}. An invoice will be issued through the student portal and should be settled by the stated due date.`
+            ? `School fees for the ${display(sessionName(application))} academic session are NGN ${Number(schoolFee).toLocaleString()}. An invoice will be issued through the student portal once the student's class is assigned, and should be settled by the stated due date.`
             : "Please contact the school office for the school fee schedule."
     );
 

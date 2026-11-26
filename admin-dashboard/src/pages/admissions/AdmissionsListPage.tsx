@@ -16,6 +16,7 @@ import { Card } from "@/components/ui/Card";
 import { ConfirmDialog, Dialog } from "@/components/ui/Dialog";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import {
+  CheckboxField,
   InputField,
   SelectField,
   TextareaField,
@@ -31,6 +32,12 @@ import {
   type AdmissionApplication,
   type CreateAdmissionApplicationPayload,
 } from "@/features/admissions/api";
+import {
+  ADMISSION_PROGRAMS,
+  admissionProgramError,
+  formatPrograms,
+} from "@/features/admissions/programs";
+import { useGetAcademicSessionsQuery } from "@/features/students/api";
 
 const PAGE_LIMIT = 10;
 
@@ -51,7 +58,8 @@ type CreateFormState = {
   parentPhone: string;
   parentEmail: string;
   relationship: string;
-  currentLevel: string;
+  academicSession: string;
+  programs: string[];
   previousMadrasa: string;
 };
 
@@ -68,7 +76,8 @@ const emptyCreateForm: CreateFormState = {
   parentPhone: "",
   parentEmail: "",
   relationship: "",
-  currentLevel: "",
+  academicSession: "",
+  programs: [],
   previousMadrasa: "",
 };
 
@@ -100,9 +109,40 @@ export function AdmissionsListPage() {
     status: statusFilter === "All" ? undefined : statusFilter,
   });
 
+  const { data: sessionsData } = useGetAcademicSessionsQuery();
+  const sessions = (sessionsData?.data ?? []).filter(
+    (session) => session.isActive !== false,
+  );
+
   const [createAdmission, createResult] = useCreateAdmissionMutation();
   const [approveAdmission, approveResult] = useApproveAdmissionMutation();
   const [rejectAdmission, rejectResult] = useRejectAdmissionMutation();
+
+  const toggleProgram = (program: string) => {
+    setCreateForm((prev) => ({
+      ...prev,
+      programs: prev.programs.includes(program)
+        ? prev.programs.filter((item) => item !== program)
+        : [...prev.programs, program],
+    }));
+    setCreateFields((prev) => {
+      if (!prev.programs) return prev;
+      const next = { ...prev };
+      delete next.programs;
+      return next;
+    });
+  };
+
+  const isProgramDisabled = (program: string) => {
+    if (createForm.programs.includes(program)) return false;
+    if (createForm.programs.length >= 2) return true;
+    return (
+      (program === "Arabic" &&
+        createForm.programs.includes("Islamiya")) ||
+      (program === "Islamiya" &&
+        createForm.programs.includes("Arabic"))
+    );
+  };
 
   // Debounce the search input (~300ms).
   useEffect(() => {
@@ -150,9 +190,14 @@ export function AdmissionsListPage() {
     },
     { key: "gender", header: "Gender", render: (item) => item.gender },
     {
-      key: "currentLevel",
-      header: "Level",
-      render: (item) => item.currentLevel,
+      key: "academicSession",
+      header: "Session",
+      render: (item) => item.academicSession?.name || "—",
+    },
+    {
+      key: "programs",
+      header: "Programme(s)",
+      render: (item) => formatPrograms(item.programs),
     },
     {
       key: "status",
@@ -196,6 +241,22 @@ export function AdmissionsListPage() {
     event.preventDefault();
     setCreateError(null);
 
+    const programError = admissionProgramError(
+      createForm.programs,
+    );
+    const fields: Record<string, string> = {};
+
+    if (!createForm.academicSession) {
+      fields.academicSession = "Select an academic session.";
+    }
+    if (programError) {
+      fields.programs = programError;
+    }
+    if (Object.keys(fields).length > 0) {
+      setCreateFields(fields);
+      return;
+    }
+
     const payload: CreateAdmissionApplicationPayload = {
       firstName: createForm.firstName.trim(),
       lastName: createForm.lastName.trim(),
@@ -209,7 +270,8 @@ export function AdmissionsListPage() {
       parentPhone: createForm.parentPhone.trim(),
       parentEmail: createForm.parentEmail.trim() || undefined,
       relationship: createForm.relationship.trim(),
-      currentLevel: createForm.currentLevel.trim(),
+      academicSession: createForm.academicSession,
+      programs: createForm.programs,
       previousMadrasa: createForm.previousMadrasa.trim() || undefined,
     };
 
@@ -339,7 +401,8 @@ export function AdmissionsListPage() {
                 </p>
               </div>
               <p className="text-xs text-ink-500">
-                {item.currentLevel} · {item.gender} · submitted{" "}
+                {item.academicSession?.name || "—"} ·{" "}
+                {formatPrograms(item.programs)} · {item.gender} · submitted{" "}
                 {new Date(item.createdAt).toLocaleDateString()}
               </p>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -497,14 +560,21 @@ export function AdmissionsListPage() {
             />
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <InputField
-                label="Current level"
+              <SelectField
+                label="Academic session"
                 required
-                hint="e.g. Primary 5"
-                error={createFields.currentLevel}
-                value={createForm.currentLevel}
-                onChange={(e) => updateCreateForm(setCreateForm, "currentLevel", e.target.value)}
-              />
+                error={createFields.academicSession}
+                value={createForm.academicSession}
+                onChange={(e) => updateCreateForm(setCreateForm, "academicSession", e.target.value)}
+              >
+                <option value="">Select session…</option>
+                {sessions.map((session) => (
+                  <option key={session._id} value={session._id}>
+                    {session.name}
+                    {session.isCurrent ? " (current)" : ""}
+                  </option>
+                ))}
+              </SelectField>
               <InputField
                 label="Previous madrasa"
                 hint="Optional"
@@ -513,6 +583,32 @@ export function AdmissionsListPage() {
                 onChange={(e) => updateCreateForm(setCreateForm, "previousMadrasa", e.target.value)}
               />
             </div>
+
+            <fieldset className="grid gap-2">
+              <legend className="text-xs font-medium text-ink-700">
+                Programme(s) <span className="text-red-600" aria-hidden>*</span>
+                <span className="ml-2 font-normal text-ink-500">
+                  Choose one, or combine Quranic with one other.
+                </span>
+              </legend>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {ADMISSION_PROGRAMS.map((program) => (
+                  <CheckboxField
+                    key={program.value}
+                    label={program.label}
+                    description={program.description}
+                    checked={createForm.programs.includes(program.value)}
+                    onChange={() => toggleProgram(program.value)}
+                    disabled={isProgramDisabled(program.value)}
+                  />
+                ))}
+              </div>
+              {createFields.programs && (
+                <p className="text-xs font-medium text-red-700" role="alert">
+                  {createFields.programs}
+                </p>
+              )}
+            </fieldset>
           </div>
         </form>
       </Dialog>
@@ -676,7 +772,7 @@ function RowActions({
 
 function updateCreateForm(
   setForm: Dispatch<SetStateAction<CreateFormState>>,
-  key: keyof CreateFormState,
+  key: Exclude<keyof CreateFormState, "programs">,
   value: string,
 ) {
   setForm((prev) => ({ ...prev, [key]: value }));

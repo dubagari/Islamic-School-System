@@ -4,7 +4,7 @@ import SystemSetting from "../models/SystemSetting.js";
 import { env } from "../config/env.js";
 import { badRequest, conflict, notFound } from "../utils/AppError.js";
 import { phoneMatchesApplication } from "./admissionApplicationService.js";
-import { getSchoolFeeAmount } from "./financeService.js";
+import { getSchoolFeeAmountForPrograms } from "./financeService.js";
 import { handleSchoolFeePaystackWebhookService } from "./schoolFeePaymentService.js";
 import {
     completeStudentRegistrationService,
@@ -47,6 +47,8 @@ const serializePaymentApplication = (application) => ({
     firstName: application.firstName,
     middleName: application.middleName,
     lastName: application.lastName,
+    academicSession: application.academicSession,
+    programs: application.programs || [],
     currentLevel: application.currentLevel,
     status: application.status,
     paymentStatus: application.paymentStatus,
@@ -113,7 +115,10 @@ export const getAdmissionPaymentSummaryService = async ({
 }) => {
     const application = await AdmissionApplication.findOne({
         applicationNumber,
-    });
+    }).populate(
+        "academicSession",
+        "name startDate endDate isCurrent isActive"
+    );
 
     if (!application || !phoneMatchesApplication(application, phone)) {
         throw notFound(
@@ -126,9 +131,12 @@ export const getAdmissionPaymentSummaryService = async ({
     // would otherwise show as 0 before payment.
     const feeAmount = await getAdmissionFeeAmount();
 
-    // Expected school fee (SystemSetting school.fee) so applicants can see
-    // what they will owe after registration.
-    const schoolFee = await getSchoolFeeAmount();
+    // Expected school fee so applicants can see what they will owe after
+    // registration. Uses per-program amounts when configured, otherwise the
+    // flat school fee.
+    const schoolFee = await getSchoolFeeAmountForPrograms(
+        application.programs
+    );
 
     return {
         application: serializePaymentApplication(application),
@@ -150,7 +158,10 @@ export const getAdmissionLetterByPhoneService = async ({
 }) => {
     const application = await AdmissionApplication.findOne({
         applicationNumber,
-    });
+    }).populate(
+        "academicSession",
+        "name startDate endDate isCurrent isActive"
+    );
 
     if (!application || !phoneMatchesApplication(application, phone)) {
         throw notFound(
@@ -406,7 +417,7 @@ export const verifyPaystackPaymentService = async ({
 
     // The account is auto-created without exposing login credentials in
     // the public response; only admins can view the generated credentials.
-    if (!paid.registrationNumber) {
+    if (paid.currentLevel && !paid.registrationNumber) {
         await completeStudentRegistrationService(paid._id).catch((error) => {
             console.error(
                 "Paystack payment succeeded but registration failed:",
@@ -415,7 +426,12 @@ export const verifyPaystackPaymentService = async ({
         });
     }
 
-    const refreshed = await AdmissionApplication.findById(paid._id);
+    const refreshed = await AdmissionApplication.findById(
+        paid._id
+    ).populate(
+        "academicSession",
+        "name startDate endDate isCurrent isActive"
+    );
 
     return {
         application: serializePaymentApplication(refreshed || paid),
@@ -458,7 +474,7 @@ export const handlePaystackWebhookService = async (event) => {    if (event?.eve
 
     const paid = await markPaystackPaymentPaid({ application, transaction });
 
-    if (!paid.registrationNumber) {
+    if (paid.currentLevel && !paid.registrationNumber) {
         await completeStudentRegistrationService(paid._id).catch((error) => {
             console.error(
                 "Paystack webhook payment succeeded but registration failed:",

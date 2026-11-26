@@ -13,6 +13,7 @@ import { StatCard, StatGrid } from "@/components/ui/StatCard";
 
 import { useAppSelector } from "@/app/hooks";
 import { selectCurrentUser } from "@/features/auth/authSlice";
+import { isAdminRole } from "@/lib/roles";
 import {
   useComputeResultsMutation,
   useGetClassSubjectResultsQuery,
@@ -157,7 +158,12 @@ export function ResultsPage() {
   if (role === "student" || role === "parent") {
     return <MyResultsView role={role} studentId={user?.student ?? null} />;
   }
-  return <StaffResultsView canCompute={role === "admin" || role === "teacher"} canPublish={role === "admin"} />;
+  return (
+    <StaffResultsView
+      canCompute={isAdminRole(role) || role === "teacher"}
+      canPublish={isAdminRole(role)}
+    />
+  );
 }
 
 // ======================================================

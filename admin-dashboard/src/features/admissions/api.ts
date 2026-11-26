@@ -22,7 +22,9 @@ export type AdmissionApplication = {
   parentPhone: string;
   parentEmail?: string | null;
   relationship: string;
-  currentLevel: string;
+  academicSession?: { _id: string; name?: string } | null;
+  programs?: string[];
+  currentLevel?: string;
   previousMadrasa?: string | null;
   photoUrl?: string | null;
   applicationNumber?: string;
@@ -61,7 +63,9 @@ export type CreateAdmissionApplicationPayload = {
   parentPhone: string;
   parentEmail?: string;
   relationship: string;
-  currentLevel: string;
+  academicSession: string;
+  programs: string[];
+  currentLevel?: string;
   previousMadrasa?: string;
   photoUrl?: string;
 };
@@ -73,12 +77,18 @@ export type RegisteredStudent = {
   middleName?: string;
   lastName: string;
   currentLevel?: string;
+  programs?: string[];
   academicClass?: { _id: string; name?: string } | null;
 };
 
 export type StudentRegistrationResult = {
   student: RegisteredStudent;
   academicClass?: { _id: string; name?: string } | null;
+  enrollment?: {
+    _id: string;
+    academicSession?: { _id: string; name?: string } | null;
+    academicClass?: { _id: string; name?: string } | null;
+  } | null;
   login: {
     username: string;
     defaultPassword: string;
@@ -266,13 +276,14 @@ export const admissionsApi = baseApi.injectEndpoints({
 
     registerStudent: build.mutation<
       ApiEnvelope<StudentRegistrationResult>,
-      string
+      { applicationId: string; academicClass: string }
     >({
-      query: (applicationId) => ({
+      query: ({ applicationId, academicClass }) => ({
         url: `/student-registration/${applicationId}`,
         method: "POST",
+        body: { academicClass },
       }),
-      invalidatesTags: (_result, _error, applicationId) => [
+      invalidatesTags: (_result, _error, { applicationId }) => [
         "Admissions",
         { type: "Admission", id: applicationId },
       ],

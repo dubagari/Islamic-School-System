@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   UserCheck,
   Users,
+  Video,
 } from "lucide-react";
 
 export type NavItem = {
@@ -88,6 +89,7 @@ export const adminNav: NavGroup[] = [
     label: "Communication",
     items: [
       { label: "Announcements", path: "/announcements", icon: Megaphone },
+      { label: "Online Lectures", path: "/lectures", icon: Video },
       { label: "Messages", path: "/messages", icon: MessageSquare },
       { label: "Notifications", path: "/notifications", icon: Bell },
     ],

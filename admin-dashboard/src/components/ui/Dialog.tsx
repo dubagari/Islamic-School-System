@@ -124,6 +124,7 @@ export function ConfirmDialog({
   loading = false,
   tone = "default",
   confirmLabel = "Confirm",
+  children,
 }: DialogProps & ConfirmDialogProps) {
   return (
     <Dialog
@@ -147,10 +148,12 @@ export function ConfirmDialog({
         </>
       }
     >
-      <p className="text-sm text-ink-600">
-        This action will take effect immediately. Please make sure you want to
-        continue.
-      </p>
+      {children ?? (
+        <p className="text-sm text-ink-600">
+          This action will take effect immediately. Please make sure you want to
+          continue.
+        </p>
+      )}
     </Dialog>
   );
 }

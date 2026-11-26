@@ -30,6 +30,7 @@ const NOTIFICATION_TYPES: NotificationType[] = [
   "result",
   "attendance",
   "exam",
+  "lecture",
   "system",
 ];
 
@@ -46,6 +47,8 @@ function typeTone(type: string): BadgeTone {
     case "attendance":
       return "warning";
     case "exam":
+      return "info";
+    case "lecture":
       return "info";
     default:
       return "neutral";

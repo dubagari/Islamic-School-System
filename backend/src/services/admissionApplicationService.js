@@ -1,6 +1,7 @@
+import AcademicSession from "../models/AcademicSession.js";
 import AdmissionApplication from "../models/AdmissionApplication.js";
 import Counter from "../models/Counter.js";
-import { notFound } from "../utils/AppError.js";
+import { badRequest, notFound } from "../utils/AppError.js";
 import {
     getPagination,
     paginatedResult,
@@ -38,6 +39,36 @@ const generateApplicationNumber = async () => {
     return `DU/ADM/${year}/${sequence}`;
 };
 
+const ensureActiveAcademicSession = async (academicSession) => {
+    let session;
+
+    if (academicSession) {
+        session = await AcademicSession.findOne({
+            _id: academicSession,
+            isActive: true,
+        });
+    } else {
+        session = await AcademicSession.findOne({
+            isActive: true,
+            isCurrent: true,
+        });
+
+        if (!session) {
+            session = await AcademicSession.findOne({
+                isActive: true,
+            }).sort({ startDate: -1 });
+        }
+    }
+
+    if (!session) {
+        throw badRequest(
+            "Admissions are not open because no active academic session is available."
+        );
+    }
+
+    return session;
+};
+
 // ======================================================
 // Create Admission Application
 // ======================================================
@@ -57,10 +88,16 @@ export const createAdmissionApplicationService =
             parentPhone,
             parentEmail,
             relationship,
+            academicSession,
+            programs,
             currentLevel,
             previousMadrasa,
             photoUrl,
         } = data;
+
+        const session = await ensureActiveAcademicSession(
+            academicSession
+        );
 
         // ----------------------------------------------
         // Basic duplicate check
@@ -108,11 +145,13 @@ export const createAdmissionApplicationService =
                 parentPhone,
                 parentEmail,
                 relationship,
-            currentLevel,
-            previousMadrasa,
-            photoUrl,
+                academicSession: session._id,
+                programs,
+                currentLevel,
+                previousMadrasa,
+                photoUrl,
 
-            applicationNumber,
+                applicationNumber,
 
                 status: "Pending",
                 statusReason: "",
@@ -155,6 +194,10 @@ export const getAdmissionApplicationsService =
 
         const [applications, total] = await Promise.all([
             AdmissionApplication.find(filter)
+                .populate(
+                    "academicSession",
+                    "name startDate endDate isCurrent isActive"
+                )
                 .sort({ createdAt: -1 })
                 .skip(skip)
                 .limit(limit),
@@ -174,7 +217,10 @@ export const getAdmissionApplicationsService =
 export const getAdmissionApplicationByIdService =
     async (id) => {
         const application =
-            await AdmissionApplication.findById(id);
+            await AdmissionApplication.findById(id).populate(
+                "academicSession",
+                "name startDate endDate isCurrent isActive"
+            );
 
         if (!application) {
             throw new Error(
@@ -210,7 +256,10 @@ export const getAdmissionApplicationByNumberService =
         const application =
             await AdmissionApplication.findOne({
                 applicationNumber,
-            });
+            }).populate(
+                "academicSession",
+                "name startDate endDate isCurrent isActive"
+            );
 
         if (
             !application ||
@@ -258,6 +307,11 @@ export const approveAdmissionApplicationService =
 
         await application.save();
 
+        await application.populate(
+            "academicSession",
+            "name startDate endDate isCurrent isActive"
+        );
+
         return application;
     };
 
@@ -295,6 +349,11 @@ export const rejectAdmissionApplicationService =
 
         await application.save();
 
+        await application.populate(
+            "academicSession",
+            "name startDate endDate isCurrent isActive"
+        );
+
         return application;
     };
 
@@ -310,6 +369,12 @@ export const updateAdmissionApplicationService =
         if (!application) {
             throw new Error(
                 "Admission application not found."
+            );
+        }
+
+        if (data.academicSession) {
+            await ensureActiveAcademicSession(
+                data.academicSession
             );
         }
 

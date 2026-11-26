@@ -11,7 +11,8 @@ import { ADMIN_ROLES } from "../utils/roles.js";
 import { generateSequenceNumber } from "../utils/sequence.js";
 import { phoneMatchesApplication } from "./admissionApplicationService.js";
 import {
-    getSchoolFeeAmount,
+    getSchoolFeeAmountForPrograms,
+    getSchoolFeeBreakdownForPrograms,
 } from "./financeService.js";
 import {
     fetchPaystackSuccessfulTransaction,
@@ -174,14 +175,6 @@ export const ensureSchoolFeeInvoiceForStudentService = async (student) => {
         return existingInvoice;
     }
 
-    const feeAmount = Number(await getSchoolFeeAmount());
-
-    if (!(feeAmount > 0)) {
-        throw badRequest(
-            "The school fee amount has not been configured yet. Contact the school office."
-        );
-    }
-
     let academicClass = student.academicClass || null;
 
     if (
@@ -198,6 +191,18 @@ export const ensureSchoolFeeInvoiceForStudentService = async (student) => {
     if (!academicClass) {
         throw badRequest(
             "Your academic class has not been assigned yet. Contact the school office."
+        );
+    }
+
+    const feeBreakdown =
+        await getSchoolFeeBreakdownForPrograms(
+            student.programs
+        );
+    const feeAmount = Number(feeBreakdown.total);
+
+    if (!(feeAmount > 0)) {
+        throw badRequest(
+            "The school fee amount has not been configured yet. Contact the school office."
         );
     }
 
@@ -221,19 +226,15 @@ export const ensureSchoolFeeInvoiceForStudentService = async (student) => {
         academicSession: session._id,
         academicSemester: semester._id,
         academicClass: academicClass._id || academicClass,
-        items: [
-            {
-                name: "School Fee",
-                description: "School fee for the current academic semester.",
-                amount: feeAmount,
-            },
-        ],
+        items: feeBreakdown.items,
         totalAmount: feeAmount,
         amountPaid: 0,
         balance: feeAmount,
         status: dueDate.getTime() < Date.now() ? "Overdue" : "Unpaid",
         dueDate,
-        notes: "Automatically generated from the configured school fee.",
+        notes: feeBreakdown.usedFallback
+            ? "Automatically generated from the configured flat school fee."
+            : "Automatically generated from the configured per-program school fees.",
         issuedBy: issuer,
     });
 
@@ -308,6 +309,7 @@ const buildPublicStudentReference = (student) => ({
     applicationNumber: student.applicationNumber,
     registrationNumber: student.registrationNumber,
     currentLevel: student.currentLevel,
+    programs: student.programs || [],
     academicClass: student.academicClass || null,
 });
 
@@ -349,7 +351,9 @@ export const getPublicSchoolFeeSummaryService = async (student) => {
             totalBilled,
             totalPaid,
             totalBalance,
-            expectedFee: await getSchoolFeeAmount(),
+            expectedFee: await getSchoolFeeAmountForPrograms(
+                student.programs
+            ),
         },
         invoices,
     };
@@ -485,7 +489,15 @@ export const assertStudentSchoolFeePortalAccessService = async (studentId) => {
     }
 
     if (currentInvoices.length === 0) {
-        const expectedFee = Number(await getSchoolFeeAmount());
+        const student = await Student.findById(studentId)
+            .select("programs")
+            .lean();
+
+        const expectedFee = Number(
+            await getSchoolFeeAmountForPrograms(
+                student?.programs
+            )
+        );
 
         if (expectedFee > 0) {
             throw forbidden(

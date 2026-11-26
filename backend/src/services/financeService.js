@@ -1060,6 +1060,92 @@ export const getSchoolFeeAmount = async () => {
     return Number.isFinite(value) ? Math.max(0, value) : 0;
 };
 
+export const getSchoolFeeMode = async () => {
+    const setting = await SystemSetting.findOne({
+        key: "school.fee.mode",
+    });
+
+    return setting?.value === "per_program"
+        ? "per_program"
+        : "flat";
+};
+
+export const getSchoolFeeBreakdownForPrograms = async (
+    programs
+) => {
+    const mode = await getSchoolFeeMode();
+
+    if (mode === "per_program") {
+        const setting = await SystemSetting.findOne({
+            key: "school.fee.byProgram",
+        });
+
+        const map =
+            setting?.value &&
+            typeof setting.value === "object" &&
+            !Array.isArray(setting.value)
+                ? setting.value
+                : {};
+
+        const selected = Array.isArray(programs)
+            ? [...new Set(programs)]
+            : [];
+
+        const items = [];
+        let total = 0;
+
+        for (const program of selected) {
+            const raw = map[String(program)];
+            const value =
+                typeof raw === "number" ? raw : Number(raw);
+
+            if (Number.isFinite(value) && value > 0) {
+                items.push({
+                    name: `School Fee - ${program}`,
+                    description: `${program} programme school fee for the current academic semester.`,
+                    amount: value,
+                });
+                total += value;
+            }
+        }
+
+        if (total > 0) {
+            return {
+                total: Number(total.toFixed(2)),
+                items,
+                usedFallback: false,
+            };
+        }
+    }
+
+    const flat = await getSchoolFeeAmount();
+
+    return {
+        total: flat,
+        items:
+            flat > 0
+                ? [
+                      {
+                          name: "School Fee",
+                          description:
+                              "School fee for the current academic semester.",
+                          amount: flat,
+                      },
+                  ]
+                : [],
+        usedFallback: true,
+    };
+};
+
+export const getSchoolFeeAmountForPrograms = async (
+    programs
+) => {
+    const breakdown =
+        await getSchoolFeeBreakdownForPrograms(programs);
+
+    return breakdown.total;
+};
+
 // ======================================================
 // Student Fee Summary
 // Admin / Student (own)
@@ -1170,7 +1256,9 @@ export const getStudentFeeSummaryService = async (
             totalBilled,
             totalPaid,
             totalBalance,
-            expectedFee: await getSchoolFeeAmount(),
+            expectedFee: await getSchoolFeeAmountForPrograms(
+                student.programs
+            ),
         },
         invoices,
         payments,

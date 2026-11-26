@@ -57,6 +57,35 @@ export const assertTeacherClassAccess = async (
 };
 
 // ======================================================
+// Teacher Supervision Of A Class
+// ======================================================
+
+export const assertTeacherClassSupervisorAccess = async (
+    teacherUserId,
+    academicClassId
+) => {
+    const academicClass = await AcademicClass.findById(
+        academicClassId
+    );
+
+    if (!academicClass) {
+        throw notFound("Academic class not found.");
+    }
+
+    if (
+        !academicClass.classTeacher ||
+        academicClass.classTeacher.toString() !==
+            teacherUserId.toString()
+    ) {
+        throw forbidden(
+            "Only the class teacher can perform this action."
+        );
+    }
+
+    return academicClass;
+};
+
+// ======================================================
 // Teacher Access To A Class Subject
 // ======================================================
 
@@ -91,6 +120,37 @@ export const assertTeacherClassSubjectAccess = async (
     if (!assignment) {
         throw forbidden(
             "You are not assigned to this class subject."
+        );
+    }
+
+    return classSubject;
+};
+
+// ======================================================
+// Teacher Write Access To A Class Subject
+// ======================================================
+
+export const assertTeacherClassSubjectWriteAccess = async (
+    teacherUserId,
+    classSubjectId
+) => {
+    const classSubject = await ClassSubject.findById(
+        classSubjectId
+    ).populate("academicClass", "name");
+
+    if (!classSubject) {
+        throw notFound("Class subject not found.");
+    }
+
+    const assignment = await TeacherAssignment.findOne({
+        teacher: teacherUserId,
+        classSubject: classSubjectId,
+        isActive: true,
+    });
+
+    if (!assignment) {
+        throw forbidden(
+            "You can only modify class subjects you are assigned to teach."
         );
     }
 

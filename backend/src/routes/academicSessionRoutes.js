@@ -3,6 +3,7 @@ import express from "express";
 import {
     createAcademicSessionController,
     getAcademicSessionsController,
+    getPublicAcademicSessionsController,
     getAcademicSessionByIdController,
     updateAcademicSessionController,
     deleteAcademicSessionController,
@@ -31,6 +32,11 @@ router.post(
 );
 
 router.get("/", protect, getAcademicSessionsController);
+
+router.get(
+    "/public",
+    getPublicAcademicSessionsController
+);
 
 router.get(
     "/:id",

@@ -2,9 +2,7 @@ import bcrypt from "bcryptjs";
 
 import Student from "../models/Student.js";
 import User from "../models/User.js";
-import {
-    DEFAULT_STUDENT_PASSWORD,
-} from "./studentRegistrationService.js";
+import { DEFAULT_ACCOUNT_PASSWORD } from "../constants/defaultPasswords.js";
 
 // ======================================================
 // Admin - Reset Student Password
@@ -49,7 +47,7 @@ export const resetStudentPasswordService = async (
     // 4. Temporary password
     // --------------------------------------------------
 
-    const temporaryPassword = DEFAULT_STUDENT_PASSWORD;
+    const temporaryPassword = DEFAULT_ACCOUNT_PASSWORD;
 
     // --------------------------------------------------
     // 5. Hash temporary password

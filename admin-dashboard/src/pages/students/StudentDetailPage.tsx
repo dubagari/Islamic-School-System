@@ -336,6 +336,14 @@ function PersonalDetailsCard({
           <DetailItem label="Address" value={student.address || "—"} />
           <DetailItem label="Current level" value={student.currentLevel || "—"} />
           <DetailItem
+            label="Programme(s)"
+            value={
+              student.programs && student.programs.length > 0
+                ? student.programs.join(" + ")
+                : "—"
+            }
+          />
+          <DetailItem
             label="Previous madrasa"
             value={student.previousMadrasa || "—"}
           />

@@ -13,6 +13,8 @@ export type AdmissionPaymentApplication = {
   firstName: string;
   middleName?: string;
   lastName: string;
+  academicSession?: { _id: string; name?: string } | string | null;
+  programs?: string[];
   currentLevel?: string;
   status: "Pending" | "Approved" | "Rejected" | string;
   paymentStatus: PaymentStatus;

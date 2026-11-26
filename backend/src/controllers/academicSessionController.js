@@ -1,6 +1,7 @@
 import {
     createAcademicSessionService,
     getAcademicSessionsService,
+    getPublicAcademicSessionsService,
     getAcademicSessionByIdService,
     updateAcademicSessionService,
     deleteAcademicSessionService,
@@ -52,6 +53,34 @@ export const getAcademicSessionsController = async (
 
         const academicSessions =
             await getAcademicSessionsService();
+
+        return res.status(200).json({
+            success: true,
+            data: academicSessions,
+        });
+
+    } catch (error) {
+
+        next(error);
+
+    }
+
+};
+
+// ======================================================
+// Get Public Academic Sessions
+// ======================================================
+
+export const getPublicAcademicSessionsController = async (
+    req,
+    res,
+    next
+) => {
+
+    try {
+
+        const academicSessions =
+            await getPublicAcademicSessionsService();
 
         return res.status(200).json({
             success: true,

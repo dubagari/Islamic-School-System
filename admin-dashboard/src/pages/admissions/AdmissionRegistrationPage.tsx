@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { DataTable, type Column } from "@/components/ui/DataTable";
+import { SelectField } from "@/components/ui/Fields";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { PagedFooter } from "@/components/ui/Pagination";
 import { PageLoader } from "@/components/ui/PageLoader";
@@ -16,6 +17,8 @@ import {
   type AdmissionApplication,
   type StudentRegistrationResult,
 } from "@/features/admissions/api";
+import { formatPrograms } from "@/features/admissions/programs";
+import { useGetAcademicClassesQuery } from "@/features/students/api";
 
 const PAGE_LIMIT = 20;
 
@@ -29,6 +32,13 @@ export function AdmissionRegistrationPage() {
   const [registration, setRegistration] =
     useState<StudentRegistrationResult | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(null);
+  const [selectedClass, setSelectedClass] = useState("");
+  const [classError, setClassError] = useState<string | null>(null);
+
+  const { data: classesData } = useGetAcademicClassesQuery();
+  const classes = (classesData?.data ?? []).filter(
+    (academicClass) => academicClass.isActive !== false,
+  );
 
   // Server-side query params: only Approved + Paid are supported as filters
   // (see API_REFERENCE 5.1). Applications that already hold a
@@ -68,7 +78,16 @@ export function AdmissionRegistrationPage() {
         </span>
       ),
     },
-    { key: "currentLevel", header: "Level", render: (item) => item.currentLevel },
+    {
+      key: "academicSession",
+      header: "Session",
+      render: (item) => item.academicSession?.name || "—",
+    },
+    {
+      key: "programs",
+      header: "Programme(s)",
+      render: (item) => formatPrograms(item.programs),
+    },
     {
       key: "level",
       header: "Justification",
@@ -91,6 +110,8 @@ export function AdmissionRegistrationPage() {
           icon={<UserPlus className="size-3.5" aria-hidden />}
           onClick={() => {
             setFeedback(null);
+            setClassError(null);
+            setSelectedClass("");
             setPendingRegistration(item);
           }}
         >
@@ -102,15 +123,26 @@ export function AdmissionRegistrationPage() {
 
   const handleRegister = async () => {
     if (!pendingRegistration) return;
+
+    if (!selectedClass) {
+      setClassError("Select an academic class for this student.");
+      return;
+    }
+
     try {
-      const result = await registerStudent(pendingRegistration._id).unwrap();
+      const result = await registerStudent({
+        applicationId: pendingRegistration._id,
+        academicClass: selectedClass,
+      }).unwrap();
       setRegistration(result.data);
       setFeedback({ tone: "success", message: result.message });
+      setPendingRegistration(null);
     } catch (error) {
       setFeedback({
         tone: "error",
         message: toFieldErrors(error).message,
       });
+      setPendingRegistration(null);
     }
   };
 
@@ -178,7 +210,8 @@ export function AdmissionRegistrationPage() {
                     .join(" ")}
                 </p>
                 <p className="text-xs text-ink-500">
-                  {item.currentLevel} · Paid ·{" "}
+                  {item.academicSession?.name || "—"} ·{" "}
+                  {formatPrograms(item.programs)} · Paid ·{" "}
                   {item.paymentAmount
                     ? `₦${item.paymentAmount.toLocaleString()}`
                     : "—"}
@@ -189,6 +222,8 @@ export function AdmissionRegistrationPage() {
                     icon={<UserPlus className="size-3.5" aria-hidden />}
                     onClick={() => {
                       setFeedback(null);
+                      setClassError(null);
+                      setSelectedClass("");
                       setPendingRegistration(item);
                     }}
                   >
@@ -204,7 +239,10 @@ export function AdmissionRegistrationPage() {
 
       <ConfirmDialog
         open={pendingRegistration !== null}
-        onClose={() => setPendingRegistration(null)}
+        onClose={() => {
+          setPendingRegistration(null);
+          setClassError(null);
+        }}
         onConfirm={handleRegister}
         title="Complete registration"
         confirmLabel="Register student"
@@ -216,7 +254,25 @@ export function AdmissionRegistrationPage() {
               } ${pendingRegistration.lastName} as a student? A registration number and a student login account will be generated.`
             : undefined
         }
-      />
+      >
+        <SelectField
+          label="Academic class"
+          required
+          error={classError ?? undefined}
+          value={selectedClass}
+          onChange={(event) => {
+            setSelectedClass(event.target.value);
+            setClassError(null);
+          }}
+        >
+          <option value="">Select class…</option>
+          {classes.map((academicClass) => (
+            <option key={academicClass._id} value={academicClass._id}>
+              {academicClass.name}
+            </option>
+          ))}
+        </SelectField>
+      </ConfirmDialog>
     </>
   );
 }

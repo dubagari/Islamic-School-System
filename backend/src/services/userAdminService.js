@@ -3,6 +3,7 @@ import crypto from "crypto";
 import bcrypt from "bcryptjs";
 
 import User from "../models/User.js";
+import { DEFAULT_ACCOUNT_PASSWORD } from "../constants/defaultPasswords.js";
 import {
     getPagination,
     paginatedResult,
@@ -23,6 +24,9 @@ import {
 // ======================================================
 // Helpers
 // ======================================================
+
+const generateRandomTemporaryPassword = () =>
+    `Tmp@${crypto.randomBytes(8).toString("hex")}`;
 
 const populateUser = (query) =>
     query
@@ -211,11 +215,11 @@ export const resetUserPasswordService = async (
         !data.newPassword ||
         String(data.newPassword).trim() === "";
 
-    const newPassword = generated
-        ? `Tmp@${crypto
-              .randomBytes(8)
-              .toString("hex")}`
-        : data.newPassword;
+    const newPassword = !generated
+        ? data.newPassword
+        : isSuperAdmin(user.role)
+          ? generateRandomTemporaryPassword()
+          : DEFAULT_ACCOUNT_PASSWORD;
 
     user.password = await bcrypt.hash(
         newPassword,
@@ -300,11 +304,11 @@ export const createAdminAccountService = async (
 
     const generated = !data.password;
 
-    const password = generated
-        ? `Tmp@${crypto
-              .randomBytes(8)
-              .toString("hex")}`
-        : data.password;
+    const password = !generated
+        ? data.password
+        : isSuperAdmin(role)
+          ? generateRandomTemporaryPassword()
+          : DEFAULT_ACCOUNT_PASSWORD;
 
     const user = await User.create({
         fullName: data.fullName,

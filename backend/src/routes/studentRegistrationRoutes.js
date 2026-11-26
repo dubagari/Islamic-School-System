@@ -4,6 +4,7 @@ import { completeStudentRegistrationController } from "../controllers/studentReg
 
 import { authorize, protect } from "../middleware/authMiddleware.js";
 import validate from "../middleware/validate.js";
+import { completeStudentRegistrationSchema } from "../validators/admissionValidators.js";
 import { idParam } from "../validators/common.js";
 
 const router = express.Router();
@@ -17,6 +18,7 @@ router.post(
     protect,
     authorize("admin"),
     validate(idParam("applicationId"), "params"),
+    validate(completeStudentRegistrationSchema),
     completeStudentRegistrationController
 );
 

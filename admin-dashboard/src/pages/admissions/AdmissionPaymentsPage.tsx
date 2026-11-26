@@ -21,6 +21,7 @@ import {
   toFieldErrors,
   type AdmissionApplication,
 } from "@/features/admissions/api";
+import { formatPrograms } from "@/features/admissions/programs";
 
 const PAGE_LIMIT = 10;
 
@@ -65,7 +66,16 @@ export function AdmissionPaymentsPage() {
         </span>
       ),
     },
-    { key: "currentLevel", header: "Level", render: (item) => item.currentLevel },
+    {
+      key: "academicSession",
+      header: "Session",
+      render: (item) => item.academicSession?.name || "—",
+    },
+    {
+      key: "programs",
+      header: "Programme(s)",
+      render: (item) => formatPrograms(item.programs),
+    },
     { key: "phone", header: "Phone", render: (item) => item.phone },
     {
       key: "method",
@@ -185,7 +195,8 @@ export function AdmissionPaymentsPage() {
                   {[item.firstName, item.lastName].filter(Boolean).join(" ")}
                 </p>
                 <p className="text-xs text-ink-500">
-                  {item.currentLevel} — {item.phone}
+                  {item.academicSession?.name || "—"} ·{" "}
+                  {formatPrograms(item.programs)} · {item.phone}
                 </p>
                 <Button
                   size="sm"

@@ -175,10 +175,22 @@ export function AdmissionPaymentCallbackPage() {
               </div>
               <div className="flex items-center justify-between gap-4">
                 <dt className="text-xs uppercase tracking-wide text-ink-500">
-                  Level
+                  Academic session
                 </dt>
                 <dd className="font-medium text-ink-900">
-                  {verification.application.currentLevel || "—"}
+                  {typeof verification.application.academicSession === "string"
+                    ? verification.application.academicSession
+                    : verification.application.academicSession?.name || "—"}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-4">
+                <dt className="text-xs uppercase tracking-wide text-ink-500">
+                  Programme(s)
+                </dt>
+                <dd className="font-medium text-ink-900">
+                  {verification.application.programs?.length
+                    ? verification.application.programs.join(" + ")
+                    : "—"}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-4">

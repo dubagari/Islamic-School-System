@@ -100,6 +100,26 @@ export const getAcademicSessionsService =
     };
 
 // ======================================================
+// Get Public Academic Sessions
+// ======================================================
+
+export const getPublicAcademicSessionsService =
+    async () => {
+
+        return await AcademicSession.find({
+            isActive: true,
+        })
+            .select(
+                "name startDate endDate isCurrent"
+            )
+            .sort({
+                isCurrent: -1,
+                startDate: -1,
+            });
+
+    };
+
+// ======================================================
 // Get Academic Session By ID
 // ======================================================
 

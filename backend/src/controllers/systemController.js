@@ -192,9 +192,10 @@ export const createUserController = async (
             success: true,
             message:
                 "Administrative account created successfully. The user must change the password on next login.",
-            data: result.user,
-            temporaryPassword:
-                result.temporaryPassword,
+            data: {
+                user: result.user,
+                temporaryPassword: result.temporaryPassword,
+            },
         });
     } catch (error) {
         next(error);
@@ -260,8 +261,10 @@ export const resetUserPasswordController = async (
             success: true,
             message:
                 "User password reset successfully. The user must change it on next login.",
-            data: result.user,
-            temporaryPassword: result.temporaryPassword,
+            data: {
+                user: result.user,
+                temporaryPassword: result.temporaryPassword,
+            },
         });
     } catch (error) {
         next(error);

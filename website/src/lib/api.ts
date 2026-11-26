@@ -58,6 +58,14 @@ export type UploadPayload = {
   photoUrl: string;
 };
 
+export type PublicAcademicSession = {
+  _id: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  isCurrent: boolean;
+};
+
 export type PublicAnnouncement = {
   _id: string;
   title: string;
@@ -92,6 +100,43 @@ export function applicationPdfUrl(applicationNumber: string, phone: string): str
 
 export async function fetchPublicAnnouncements(limit = 12): Promise<PublicAnnouncement[]> {
   return apiFetch<PublicAnnouncement[]>(`/announcements/public?limit=${limit}`);
+}
+
+export type PublicLectureStatus =
+  | "Scheduled"
+  | "Live"
+  | "Available"
+  | "Ended";
+
+export type PublicLecture = {
+  _id: string;
+  title: string;
+  description?: string;
+  visibility: "Public";
+  lectureType: "Live" | "Recorded";
+  presenter?: { _id: string; fullName?: string; username?: string } | string | null;
+  startAt: string | null;
+  endAt: string | null;
+  youtubeWatchUrl?: string | null;
+  youtubeEmbedUrl?: string | null;
+  recordingUrl?: string | null;
+  recordingEmbedUrl?: string | null;
+  status: PublicLectureStatus;
+  isLive: boolean;
+  publishedAt?: string | null;
+  createdAt?: string;
+};
+
+export async function fetchPublicLectures(limit = 50): Promise<PublicLecture[]> {
+  return apiFetch<PublicLecture[]>(`/lectures/public?limit=${limit}`);
+}
+
+export async function fetchPublicLecture(id: string): Promise<PublicLecture> {
+  return apiFetch<PublicLecture>(`/lectures/public/${encodeURIComponent(id)}`);
+}
+
+export async function fetchPublicAcademicSessions(): Promise<PublicAcademicSession[]> {
+  return apiFetch<PublicAcademicSession[]>("/academic-sessions/public");
 }
 
 export const ACCEPTED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];

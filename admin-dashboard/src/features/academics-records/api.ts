@@ -298,6 +298,17 @@ export type AssessmentScoreInput = {
   remarks?: string;
 };
 
+export type AssessmentScoresResult = {
+  assessment: Assessment;
+  scores: AssessmentScore[];
+  statistics: {
+    count: number;
+    average: number;
+    highest: number;
+    lowest: number;
+  };
+};
+
 // ======================================================
 // Results (docs 8.2)
 // ======================================================
@@ -600,7 +611,7 @@ const academicsRecordsApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: (_result, error) => (error ? [] : ["Scores"]),
     }),
-    listAssessmentScores: build.query<ApiEnvelope<AssessmentScore[]>, string>({
+    listAssessmentScores: build.query<ApiEnvelope<AssessmentScoresResult>, string>({
       query: (assessmentId) => `/assessments/${assessmentId}/scores`,
       providesTags: (_result, _error, assessmentId) => [
         { type: "Scores", id: assessmentId },

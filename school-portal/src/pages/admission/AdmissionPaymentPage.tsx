@@ -232,10 +232,22 @@ export function AdmissionPaymentPage() {
               </div>
               <div>
                 <dt className="text-xs font-medium uppercase tracking-wide text-ink-500">
-                  Level
+                  Academic session
                 </dt>
                 <dd className="text-ink-800">
-                  {summary.application.currentLevel}
+                  {typeof summary.application.academicSession === "string"
+                    ? summary.application.academicSession
+                    : summary.application.academicSession?.name || "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-medium uppercase tracking-wide text-ink-500">
+                  Programme(s)
+                </dt>
+                <dd className="text-ink-800">
+                  {summary.application.programs?.length
+                    ? summary.application.programs.join(" + ")
+                    : "—"}
                 </dd>
               </div>
               <div>

@@ -7,7 +7,7 @@ import {
     getStudentAdmissionLetterService,
 } from "../services/studentService.js";
 import { buildAdmissionLetterPdf } from "../services/admissionPdfService.js";
-import { getSchoolFeeAmount } from "../services/financeService.js";
+import { getSchoolFeeAmountForPrograms } from "../services/financeService.js";
 
 const sendAdmissionLetterPdf = (res, application, pdf) => {
     const safeNumber = String(
@@ -140,7 +140,10 @@ export const getStudentAdmissionLetterController =
                     req.user._id
                 );
 
-            const schoolFee = await getSchoolFeeAmount();
+            const schoolFee =
+                await getSchoolFeeAmountForPrograms(
+                    application.programs
+                );
 
             const pdf =
                 await buildAdmissionLetterPdf(

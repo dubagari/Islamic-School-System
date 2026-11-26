@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/Button";
 import { StatusBadge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { ConfirmDialog, Dialog } from "@/components/ui/Dialog";
-import { FieldError, TextareaField } from "@/components/ui/Fields";
+import { FieldError, SelectField, TextareaField } from "@/components/ui/Fields";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { PageLoader } from "@/components/ui/PageLoader";
 import {
@@ -27,6 +27,8 @@ import {
   toFieldErrors,
   type StudentRegistrationResult,
 } from "@/features/admissions/api";
+import { formatPrograms } from "@/features/admissions/programs";
+import { useGetAcademicClassesQuery } from "@/features/students/api";
 import { assetUrl } from "@/app/api";
 
 export function AdmissionDetailPage() {
@@ -49,6 +51,14 @@ export function AdmissionDetailPage() {
   const [registration, setRegistration] =
     useState<StudentRegistrationResult | null>(null);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [registerOpen, setRegisterOpen] = useState(false);
+  const [selectedClass, setSelectedClass] = useState("");
+  const [classError, setClassError] = useState<string | null>(null);
+
+  const { data: classesData } = useGetAcademicClassesQuery();
+  const classes = (classesData?.data ?? []).filter(
+    (academicClass) => academicClass.isActive !== false,
+  );
 
   const application = data?.data;
 
@@ -83,11 +93,22 @@ export function AdmissionDetailPage() {
 
   const handleRegister = async () => {
     if (!application) return;
+
+    if (!selectedClass) {
+      setClassError("Select an academic class for this student.");
+      return;
+    }
+
     try {
-      const result = await registerStudent(application._id).unwrap();
+      const result = await registerStudent({
+        applicationId: application._id,
+        academicClass: selectedClass,
+      }).unwrap();
       setRegistration(result.data);
+      setRegisterOpen(false);
     } catch (error) {
       setPageError(toFieldErrors(error).message);
+      setRegisterOpen(false);
     }
   };
 
@@ -216,7 +237,14 @@ export function AdmissionDetailPage() {
             <DetailRow label="Phone" value={application.phone} />
             <DetailRow label="Email" value={application.email || undefined} />
             <DetailRow label="Address" value={application.address} />
-            <DetailRow label="Current level" value={application.currentLevel} />
+            <DetailRow
+              label="Academic session"
+              value={application.academicSession?.name || undefined}
+            />
+            <DetailRow
+              label="Programme(s)"
+              value={formatPrograms(application.programs)}
+            />
             <DetailRow
               label="Previous madrasa"
               value={application.previousMadrasa || undefined}
@@ -333,7 +361,9 @@ export function AdmissionDetailPage() {
             <Button
               onClick={() => {
                 setRegistration(null);
-                void handleRegister();
+                setClassError(null);
+                setSelectedClass("");
+                setRegisterOpen(true);
               }}
               loading={registerResult.isLoading}
               icon={<CircleCheck className="size-4" aria-hidden />}
@@ -366,6 +396,44 @@ export function AdmissionDetailPage() {
             )}
         </div>
       </Card>
+
+      {/* ======================================================
+          Registration dialog
+        ====================================================== */}
+      <ConfirmDialog
+        open={registerOpen}
+        onClose={() => {
+          setRegisterOpen(false);
+          setClassError(null);
+        }}
+        onConfirm={handleRegister}
+        title="Complete registration"
+        confirmLabel="Register student"
+        loading={registerResult.isLoading}
+        description={
+          application
+            ? `Register ${application.firstName} ${application.lastName} as a student? A registration number and a student login account will be generated.`
+            : undefined
+        }
+      >
+        <SelectField
+          label="Academic class"
+          required
+          error={classError ?? undefined}
+          value={selectedClass}
+          onChange={(event) => {
+            setSelectedClass(event.target.value);
+            setClassError(null);
+          }}
+        >
+          <option value="">Select class…</option>
+          {classes.map((academicClass) => (
+            <option key={academicClass._id} value={academicClass._id}>
+              {academicClass.name}
+            </option>
+          ))}
+        </SelectField>
+      </ConfirmDialog>
 
       {/* ======================================================
           Approve (confirm) dialog
@@ -498,11 +566,11 @@ function RegistrationResultCard({
           </dd>
         </div>
         <div>
-          <dt className="text-xs font-medium text-ink-500">Matched class</dt>
+          <dt className="text-xs font-medium text-ink-500">Assigned class</dt>
           <dd className="mt-0.5 font-medium text-ink-900">
             {registration.academicClass?.name ??
               registration.student.academicClass?.name ??
-              "Not matched — assign manually"}
+              "—"}
           </dd>
         </div>
       </dl>

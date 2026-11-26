@@ -15,7 +15,9 @@ type ApplicationRecord = {
   middleName?: string;
   lastName: string;
   status: "Pending" | "Approved" | "Rejected" | string;
-  currentLevel: string;
+  academicSession?: { name?: string } | string | null;
+  programs?: string[];
+  currentLevel?: string;
   createdAt: string;
   parentName?: string;
   parentPhone?: string;
@@ -65,6 +67,15 @@ export function ApplicationStatusPage() {
       .catch(() => setNotFound(true))
       .finally(() => setChecking(false));
   };
+
+  const sessionLabel = record
+    ? typeof record.academicSession === "string"
+      ? record.academicSession
+      : record.academicSession?.name
+    : undefined;
+  const programLabel = record?.programs?.length
+    ? record.programs.join(" + ")
+    : undefined;
 
   return (
     <PageShell>
@@ -158,8 +169,12 @@ export function ApplicationStatusPage() {
                 </dd>
               </div>
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wider text-ink-400">Level applied for</dt>
-                <dd className="mt-0.5 font-medium text-ink-900">{record.currentLevel ?? "—"}</dd>
+                <dt className="text-xs font-semibold uppercase tracking-wider text-ink-400">Academic session</dt>
+                <dd className="mt-0.5 font-medium text-ink-900">{sessionLabel ?? "—"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wider text-ink-400">Programme(s)</dt>
+                <dd className="mt-0.5 font-medium text-ink-900">{programLabel ?? "—"}</dd>
               </div>
               <div>
                 <dt className="text-xs font-semibold uppercase tracking-wider text-ink-400">Parent / guardian</dt>

@@ -36,6 +36,7 @@ const TeacherAssessmentsPage = lazyNamed(() => import("@/pages/teacher/TeacherAs
 const TeacherResultsPage = lazyNamed(() => import("@/pages/teacher/TeacherResultsPage"), "TeacherResultsPage");
 const TeacherCbtPage = lazyNamed(() => import("@/pages/teacher/TeacherCbtPage"), "TeacherCbtPage");
 const TeacherCbtExamPage = lazyNamed(() => import("@/pages/teacher/TeacherCbtExamPage"), "TeacherCbtExamPage");
+const TeacherLecturesPage = lazyNamed(() => import("@/pages/teacher/TeacherLecturesPage"), "TeacherLecturesPage");
 
 const StudentDashboardPage = lazyNamed(() => import("@/pages/student/StudentDashboardPage"), "StudentDashboardPage");
 const StudentResultsPage = lazyNamed(() => import("@/pages/student/StudentResultsPage"), "StudentResultsPage");
@@ -46,6 +47,7 @@ const StudentAdmissionLetterPage = lazyNamed(() => import("@/pages/student/Stude
 const StudentCbtPage = lazyNamed(() => import("@/pages/student/StudentCbtPage"), "StudentCbtPage");
 const CbtAttemptPage = lazyNamed(() => import("@/pages/student/CbtAttemptPage"), "CbtAttemptPage");
 const CbtResultPage = lazyNamed(() => import("@/pages/student/CbtResultPage"), "CbtResultPage");
+const StudentLecturesPage = lazyNamed(() => import("@/pages/student/StudentLecturesPage"), "StudentLecturesPage");
 
 const ParentDashboardPage = lazyNamed(() => import("@/pages/parent/ParentDashboardPage"), "ParentDashboardPage");
 const ChildOverviewPage = lazyNamed(() => import("@/pages/parent/ChildOverviewPage"), "ChildOverviewPage");
@@ -107,8 +109,12 @@ function RequireRole({ allow, children }: { allow: string[]; children: ReactNode
 function PublicOnly({ children }: { children: ReactNode }) {
   const user = useAppSelector(selectCurrentUser);
   const isAuthenticated = useAppSelector(selectIsAuthenticated);
+  const isPortalUser =
+    user?.role === "student" ||
+    user?.role === "teacher" ||
+    user?.role === "parent";
 
-  if (user && isAuthenticated) {
+  if (user && isAuthenticated && isPortalUser) {
     return <Navigate to="/" replace />;
   }
 
@@ -226,6 +232,14 @@ export default function App() {
             </RequireRole>
           }
         />
+        <Route
+          path="/teacher/lectures"
+          element={
+            <RequireRole allow={["teacher"]}>
+              <TeacherLecturesPage />
+            </RequireRole>
+          }
+        />
 
         {/* Student */}
         <Route
@@ -297,6 +311,14 @@ export default function App() {
           element={
             <RequireRole allow={["student"]}>
               <CbtResultPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/student/lectures"
+          element={
+            <RequireRole allow={["student"]}>
+              <StudentLecturesPage />
             </RequireRole>
           }
         />

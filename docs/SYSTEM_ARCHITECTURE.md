@@ -139,7 +139,7 @@ Errors use `AppError` and helpers: `badRequest`, `unauthorized`, `forbidden`,
 | --- | --- |
 | `super_admin` | Full system administration, including finance, user accounts, settings, audit, and system maintenance |
 | `admin` | Academic/operational administration, admissions and admission payments, announcements, and non-finance reports, without finance, user management, settings, audit, or system access |
-| `teacher` | Assigned classes/subjects, attendance, assessments, published results |
+| `teacher` | Class-level reading for supervised classes, assigned subject writes, attendance, assessments, published results |
 | `student` | Own academic, attendance, and finance data |
 | `parent` | Linked children's academic, attendance, and finance data |
 
@@ -200,6 +200,7 @@ Regular `admin` users keep access to admissions and admission payments.
 | `CbtExamQuestion` | Exam-specific question snapshot, order, and marks |
 | `CbtAttempt` | Student attempt with timer, shuffled order, and result |
 | `CbtAttemptAnswer` | Saved answer per question with grading outcome |
+| `Lecture` | Public or private YouTube live stream or recorded lecture |
 
 ### Finance
 
@@ -253,7 +254,10 @@ erDiagram
     ClassSubject ||--o{ TeacherAssignment : "assigned"
     ClassSubject ||--o{ Assessment : "assessed by"
     ClassSubject ||--o{ Result : "result"
+    ClassSubject ||--o{ Lecture : "covers"
     Assessment ||--o{ AssessmentScore : "has"
+    AcademicClass ||--o{ Lecture : "hosts"
+    User ||--o{ Lecture : "presents"
 
     Invoice ||--o{ Payment : "paid by"
 ```
@@ -322,12 +326,30 @@ The Parent model links one user to multiple students. Parent routes call the
 same access-control and academic services as admin routes, but with a parent
 scope. Unlinking a student removes access immediately.
 
+### Online lectures
+
+The lectures module follows the same route → controller → service layering.
+`utils/youtube.js` extracts and validates video IDs for watch, live, embed,
+shorts, and short-link URLs, then builds canonical watch and no-cookie embed
+URLs. Live lectures use `startAt`, `endAt`, and `isCancelled` to derive
+`Scheduled`, `Live`, `Ended`, or `Cancelled`; recorded lectures use
+`Available` until cancelled. No YouTube API polling is used. Public listings
+require a published, public, non-cancelled lecture. Student listings add private
+lectures when the student is active and either the lecture is class-wide or
+matches the student's class.
+Teachers can read lectures for classes they supervise or teach in. Subject
+writes require an active teaching assignment, while class-wide lectures require
+the teacher to be the class teacher. Publishing a private lecture sends
+notifications through
+`communicationService.js`; notification failure does not roll back the lecture.
+
 ### Communication
 
 Announcements are role- and class-filtered. Publishing broadcasts in-app
 notifications. Direct messages are user-to-user. Notifications are per-user,
 with read tracking. Notification creation is centralized in
-`communicationService.js` and is used by results, finance, and attendance hooks.
+`communicationService.js` and is used by results, finance, attendance, and
+lecture hooks.
 
 ### Reports
 
@@ -372,6 +394,8 @@ Important indexes include:
 - Unique result student/class subject/semester.
 - Unique invoice number and payment receipt number.
 - Communication indexes by recipient, read state, and creation date.
+- Lecture indexes by lecture type, visibility/publication/start time,
+  class/start time, and presenter/start time.
 - Audit log indexes by user, path, success, and creation date.
 
 After changing unique indexes, run:

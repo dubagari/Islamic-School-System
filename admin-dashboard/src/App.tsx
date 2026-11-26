@@ -168,6 +168,12 @@ const MessagesPage = lazy(() =>
     default: m.MessagesPage,
   })),
 );
+const OnlineLecturesPage = lazy(() =>
+  import("@/pages/lectures/OnlineLecturesPage").then((m) => ({
+    default: m.OnlineLecturesPage,
+  })),
+);
+
 const NotificationsPage = lazy(() =>
   import("@/pages/communication/NotificationsPage").then((m) => ({
     default: m.NotificationsPage,
@@ -507,6 +513,14 @@ export default function App() {
               element={
                 <Suspense fallback={<PageLoader />}>
                   <MessagesPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/lectures"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <OnlineLecturesPage />
                 </Suspense>
               }
             />

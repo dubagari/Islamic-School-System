@@ -12,6 +12,7 @@ import StudentEnrollment from "../models/StudentEnrollment.js";
 import TeacherAssignment from "../models/TeacherAssignment.js";
 import {
     assertTeacherClassSubjectAccess,
+    assertTeacherClassSubjectWriteAccess,
 } from "./accessControlService.js";
 import {
     createStudentAudienceNotifications,
@@ -106,6 +107,28 @@ const assertExamAccess = async (user, classSubjectId) => {
     }
 
     await assertTeacherClassSubjectAccess(
+        user._id,
+        classSubjectId
+    );
+};
+
+const assertExamWriteAccess = async (
+    user,
+    classSubjectId
+) => {
+    if (!user) {
+        throw forbidden();
+    }
+
+    if (isAdminRole(user.role)) {
+        return;
+    }
+
+    if (user.role !== "teacher") {
+        throw forbidden();
+    }
+
+    await assertTeacherClassSubjectWriteAccess(
         user._id,
         classSubjectId
     );
@@ -275,7 +298,7 @@ export const createCbtExamService = async (
         data.classSubject
     );
 
-    await assertExamAccess(user, classSubject._id);
+    await assertExamWriteAccess(user, classSubject._id);
 
     const academicSemester = classSubject.academicSemester;
 
@@ -427,7 +450,7 @@ export const updateCbtExamService = async (
 ) => {
     const exam = await getExamOrFail(examId);
 
-    await assertExamAccess(user, exam.classSubject);
+    await assertExamWriteAccess(user, exam.classSubject);
 
     const hasAttempts = await CbtAttempt.exists({
         exam: exam._id,
@@ -566,7 +589,7 @@ export const deleteCbtExamService = async (
 ) => {
     const exam = await getExamOrFail(examId);
 
-    await assertExamAccess(user, exam.classSubject);
+    await assertExamWriteAccess(user, exam.classSubject);
 
     await assertNoAttempts(exam._id, "delete it");
 
@@ -595,7 +618,7 @@ export const publishCbtExamService = async (
 ) => {
     const exam = await getExamOrFail(examId);
 
-    await assertExamAccess(user, exam.classSubject);
+    await assertExamWriteAccess(user, exam.classSubject);
 
     const isPublished = data.isPublished !== false;
 
@@ -664,7 +687,7 @@ export const publishCbtResultsService = async (
 ) => {
     const exam = await getExamOrFail(examId);
 
-    await assertExamAccess(user, exam.classSubject);
+    await assertExamWriteAccess(user, exam.classSubject);
 
     const isPublished = data.isPublished !== false;
 
@@ -747,7 +770,7 @@ export const attachCbtQuestionsService = async (
 ) => {
     const exam = await getExamOrFail(examId);
 
-    await assertExamAccess(user, exam.classSubject);
+    await assertExamWriteAccess(user, exam.classSubject);
 
     await assertNoAttempts(
         exam._id,
@@ -881,7 +904,7 @@ export const updateCbtExamQuestionService = async (
 ) => {
     const exam = await getExamOrFail(examId);
 
-    await assertExamAccess(user, exam.classSubject);
+    await assertExamWriteAccess(user, exam.classSubject);
 
     await assertNoAttempts(
         exam._id,
@@ -913,7 +936,7 @@ export const reorderCbtExamQuestionsService = async (
 ) => {
     const exam = await getExamOrFail(examId);
 
-    await assertExamAccess(user, exam.classSubject);
+    await assertExamWriteAccess(user, exam.classSubject);
 
     await assertNoAttempts(
         exam._id,
@@ -977,7 +1000,7 @@ export const removeCbtExamQuestionService = async (
 ) => {
     const exam = await getExamOrFail(examId);
 
-    await assertExamAccess(user, exam.classSubject);
+    await assertExamWriteAccess(user, exam.classSubject);
 
     await assertNoAttempts(
         exam._id,
@@ -1121,7 +1144,7 @@ export const voidCbtAttemptService = async (
     const exam = await getExamOrFail(attempt.exam);
 
     if (!isAdminRole(user.role)) {
-        await assertExamAccess(user, exam.classSubject);
+        await assertExamWriteAccess(user, exam.classSubject);
     }
 
     if (attempt.status === "Voided") {
