@@ -86,7 +86,21 @@ export const env = {
     },
 
     get portalPublicUrl() {
-        return (process.env.PORTAL_PUBLIC_URL || "").replace(/\/+$/, "");
+        const configured = (process.env.PORTAL_PUBLIC_URL || "").replace(
+            /\/+$/,
+            ""
+        );
+
+        if (configured) {
+            return configured;
+        }
+
+        const isDeployed =
+            this.isProduction || process.env.RENDER === "true";
+
+        return isDeployed
+            ? "https://school-portal-orpin-pi.vercel.app"
+            : "";
     },
 
     get cloudinaryFolder() {
