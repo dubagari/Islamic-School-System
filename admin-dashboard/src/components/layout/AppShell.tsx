@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { AlertTriangle, Bell, DoorOpen, Menu, X } from "lucide-react";
 
 import { cn } from "@/lib/cn";
@@ -10,13 +10,18 @@ import { isActivePath, navForRole } from "./nav";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { Badge } from "@/components/ui/Badge";
 
+const WEBSITE_URL =
+  (import.meta.env.VITE_WEBSITE_URL as string | undefined) ??
+  (import.meta.env.PROD
+    ? "https://website-delta-lake-99.vercel.app"
+    : "http://localhost:5175");
+
 export function AppShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const user = useAppSelector(selectCurrentUser);
   const location = useLocation();
   const dispatch = useAppDispatch();
-  const navigate = useNavigate();
   const [logoutMutation] = useLogoutMutation();
   const { data: profile } = useSelfProfileQuery(undefined, {
     skip: !user,
@@ -140,7 +145,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const doLogout = async () => {
     setLogoutOpen(false);
     await logoutMutation();
-    navigate("/login");
+    window.location.assign(WEBSITE_URL);
   };
 
   return (
