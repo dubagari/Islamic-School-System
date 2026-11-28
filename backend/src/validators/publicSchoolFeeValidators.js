@@ -22,6 +22,7 @@ export const lookupPublicSchoolFeeSummarySchema = publicSchoolFeeStudentSchema;
 export const initializePublicSchoolFeePaymentSchema =
     publicSchoolFeeStudentSchema.extend({
         invoiceId: z.string().trim().min(1).optional(),
+        allOutstanding: z.boolean().optional(),
         email: z.string().trim().email().optional(),
     });
 

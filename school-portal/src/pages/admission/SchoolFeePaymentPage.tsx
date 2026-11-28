@@ -43,7 +43,6 @@ export function SchoolFeePaymentPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [checking, setChecking] = useState(false);
   const [startingPaystack, setStartingPaystack] = useState(false);
-  const [payingInvoiceId, setPayingInvoiceId] = useState<string | null>(null);
 
   const fullName = [
     summary?.student.firstName,
@@ -92,18 +91,16 @@ export function SchoolFeePaymentPage() {
     }
   };
 
-  const startPayment = async (invoiceId: string) => {
+  const startPayment = async () => {
     if (!summary) return;
     setError(null);
-    setEmail("");
-    setPayingInvoiceId(invoiceId);
     setStartingPaystack(true);
 
     try {
       const paystack = await initializePublicSchoolFeePayment({
         applicationNumber: summary.student.applicationNumber,
         phone: phone.trim(),
-        invoiceId,
+        allOutstanding: true,
         ...(email.trim() ? { email: email.trim() } : {}),
       });
 
@@ -114,7 +111,6 @@ export function SchoolFeePaymentPage() {
     } catch (err) {
       setError(publicFeeErrorMessage(err));
       setStartingPaystack(false);
-      setPayingInvoiceId(null);
     }
   };
 
@@ -293,17 +289,6 @@ export function SchoolFeePaymentPage() {
                           </dd>
                         </div>
                       </dl>
-
-                      <Button
-                        className="mt-3 w-full"
-                        icon={<Wallet className="size-4" aria-hidden />}
-                        loading={
-                          startingPaystack && payingInvoiceId === invoice._id
-                        }
-                        onClick={() => void startPayment(invoice._id)}
-                      >
-                        Pay {formatNaira(invoice.balance)} with Paystack
-                      </Button>
                     </div>
                 ))}
 
@@ -321,6 +306,21 @@ export function SchoolFeePaymentPage() {
                     />
                   </label>
                 </div>
+
+                <p className="text-xs text-ink-500">
+                  All outstanding invoices above will be paid together in one
+                  Paystack transaction.
+                </p>
+
+                <Button
+                  className="w-full"
+                  size="lg"
+                  icon={<Wallet className="size-4" aria-hidden />}
+                  loading={startingPaystack}
+                  onClick={() => void startPayment()}
+                >
+                  Pay {formatNaira(summary.summary.totalBalance)} with Paystack
+                </Button>
               </div>
             ) : (
               <Alert tone="success" className="mt-5">

@@ -127,8 +127,89 @@ const getPayableInvoice = async ({ invoiceId, user }) => {
     return invoice;
 };
 
-const transactionAmount = (transaction) =>
-    Number(transaction.requested_amount || transaction.amount) / 100;
+const getPayableInvoicesForStudent = async (studentId) =>
+    Invoice.find({
+        student: studentId,
+        status: { $ne: "Cancelled" },
+        balance: { $gt: 0 },
+    })
+        .populate(
+            "student",
+            "firstName lastName registrationNumber email parentEmail user"
+        )
+        .sort({ dueDate: 1, createdAt: 1 });
+
+const loadInvoicesByIds = async (ids) => {
+    if (!Array.isArray(ids) || ids.length === 0) {
+        return [];
+    }
+
+    const invoices = await Invoice.find({
+        _id: { $in: ids },
+    })
+        .populate(
+            "student",
+            "firstName lastName registrationNumber email parentEmail user"
+        )
+        .populate("academicSession", "name")
+        .populate("academicSemester", "name")
+        .populate("academicClass", "name");
+
+    const byId = new Map(
+        invoices.map((invoice) => [
+            invoice._id.toString(),
+            invoice,
+        ])
+    );
+
+    return ids
+        .map((id) => byId.get(String(id)))
+        .filter(Boolean);
+};
+
+const resolvePaymentStudentId = async ({ user, studentId }) => {
+    if (!user) {
+        throw forbidden();
+    }
+
+    if (isSuperAdmin(user.role)) {
+        if (!studentId) {
+            throw badRequest("A student is required.");
+        }
+
+        return studentId;
+    }
+
+    if (user.role === "student") {
+        if (!user.student) {
+            throw forbidden();
+        }
+
+        return user.student;
+    }
+
+    if (user.role === "parent") {
+        if (!studentId) {
+            throw badRequest("A child is required.");
+        }
+
+        const parent = await getParentForUser(user._id);
+        const ownsChild = parent.students.some(
+            (childId) =>
+                childId.toString() === String(studentId)
+        );
+
+        if (!ownsChild) {
+            throw forbidden(
+                "You can only pay invoices for your own children."
+            );
+        }
+
+        return studentId;
+    }
+
+    throw forbidden();
+};
 
 const normalizeAmount = (value) => Number(Number(value).toFixed(2));
 
@@ -136,22 +217,30 @@ export const publicFeeCallbackUrlForPayment = () =>
     publicFeeCallbackUrl();
 
 // ======================================================
-// Paystack initialization for a single invoice
+// Paystack initialization for one or more invoices
 // Used by authenticated portal payments and public
 // application-number payments.
 // ======================================================
 
-export const initializeInvoicePaystackPayment = async ({
-    invoice,
+export const initializeInvoicesPaystackPayment = async ({
+    invoices,
     email,
     fallbackEmail,
     callbackUrlOverride,
 }) => {
-    if (!invoice) {
+    const payableInvoices = Array.isArray(invoices)
+        ? invoices.filter(Boolean)
+        : [];
+
+    if (payableInvoices.length === 0) {
         throw notFound("Invoice not found.");
     }
 
-    if (invoice.status === "Cancelled") {
+    if (
+        payableInvoices.some(
+            (invoice) => invoice.status === "Cancelled"
+        )
+    ) {
         throw badRequest(
             "Payments cannot be made against a cancelled invoice."
         );
@@ -159,11 +248,14 @@ export const initializeInvoicePaystackPayment = async ({
 
     const { callbackUrl } = ensurePaystackConfigured(callbackUrlOverride);
 
+    const primaryInvoice = payableInvoices[0];
+    const student = primaryInvoice.student;
+
     const customerEmail =
         email?.trim() ||
         fallbackEmail?.trim() ||
-        invoice.student.email?.trim() ||
-        invoice.student.parentEmail?.trim();
+        student?.email?.trim() ||
+        student?.parentEmail?.trim();
 
     if (!isEmail(customerEmail ?? "")) {
         throw badRequest(
@@ -171,12 +263,29 @@ export const initializeInvoicePaystackPayment = async ({
         );
     }
 
-    const amount = Number(invoice.balance);
+    const amount = normalizeAmount(
+        payableInvoices.reduce(
+            (sum, invoice) => sum + Number(invoice.balance || 0),
+            0
+        )
+    );
+
     if (!Number.isFinite(amount) || amount <= 0) {
-        throw badRequest("The invoice balance is not a payable amount.");
+        throw badRequest(
+            "The outstanding school fee balance is not a payable amount."
+        );
     }
 
     const amountKobo = Math.round(amount * 100);
+    const invoiceIds = payableInvoices.map((invoice) =>
+        invoice._id.toString()
+    );
+    const invoiceNumbers = payableInvoices.map(
+        (invoice) => invoice.invoiceNumber
+    );
+    const studentId =
+        student?._id?.toString() ||
+        primaryInvoice.student.toString();
 
     const response = await fetch(
         "https://api.paystack.co/transaction/initialize",
@@ -190,9 +299,10 @@ export const initializeInvoicePaystackPayment = async ({
                 callback_url: callbackUrl,
                 metadata: {
                     purpose: "school_fee",
-                    invoiceId: invoice._id.toString(),
-                    invoiceNumber: invoice.invoiceNumber,
-                    studentId: invoice.student._id.toString(),
+                    invoiceId: invoiceIds[0],
+                    invoiceIds,
+                    invoiceNumbers,
+                    studentId,
                     amountKobo,
                 },
             }),
@@ -210,14 +320,28 @@ export const initializeInvoicePaystackPayment = async ({
     }
 
     return {
-        invoiceId: invoice._id,
-        invoiceNumber: invoice.invoiceNumber,
+        invoiceId: primaryInvoice._id,
+        invoiceNumber:
+            invoiceNumbers.length === 1
+                ? invoiceNumbers[0]
+                : `${invoiceNumbers.length} invoices`,
+        invoiceIds,
+        invoiceNumbers,
         amount,
         reference: result.data.reference,
         accessCode: result.data.access_code,
         authorizationUrl: result.data.authorization_url,
     };
 };
+
+export const initializeInvoicePaystackPayment = async ({
+    invoice,
+    ...rest
+}) =>
+    initializeInvoicesPaystackPayment({
+        invoices: [invoice],
+        ...rest,
+    });
 
 // ======================================================
 // Record a successful transaction against the invoice
@@ -230,36 +354,117 @@ const resolveRecordedBy = (invoice) =>
           ? { _id: invoice.student.user }
           : { _id: invoice.student._id };
 
-export const recordVerifiedFeePayment = async ({ invoice, transaction }) => {
-    const amount = normalizeAmount(transactionAmount(transaction));
+export const recordVerifiedFeePayments = async ({
+    invoices,
+    transaction,
+}) => {
+    const payableInvoices = Array.isArray(invoices)
+        ? invoices.filter(Boolean)
+        : [];
 
-    const expectedKobo = Math.round(Number(invoice.balance) * 100);
+    if (payableInvoices.length === 0) {
+        throw notFound("Invoice not found.");
+    }
+
     const paidKobo = Math.round(
         Number(transaction.requested_amount || transaction.amount)
     );
 
-    if (expectedKobo !== paidKobo) {
+    let recordedKobo = 0;
+    let outstandingKobo = 0;
+
+    const pendingInvoices = [];
+    const existingPayments = [];
+
+    for (const invoice of payableInvoices) {
+        const existingPayment = await Payment.findOne({
+            invoice: invoice._id,
+            reference: transaction.reference,
+            status: "Completed",
+        });
+
+        if (existingPayment) {
+            recordedKobo += Math.round(
+                Number(existingPayment.amount) * 100
+            );
+            existingPayments.push(existingPayment);
+            continue;
+        }
+
+        const balanceKobo = Math.round(
+            Number(invoice.balance || 0) * 100
+        );
+
+        if (balanceKobo <= 0) {
+            continue;
+        }
+
+        outstandingKobo += balanceKobo;
+        pendingInvoices.push(invoice);
+    }
+
+    if (recordedKobo + outstandingKobo !== paidKobo) {
         throw badRequest(
-            "The Paystack transaction amount does not match the invoice balance."
+            "The Paystack transaction amount does not match the outstanding invoice balances."
         );
     }
 
-    if (Number(invoice.balance) <= 0) {
-        throw conflict("This invoice has already been fully paid.");
+    if (outstandingKobo <= 0) {
+        if (existingPayments.length === 0) {
+            throw conflict("These invoices have already been fully paid.");
+        }
+
+        const paidInvoices = await loadInvoicesByIds(
+            payableInvoices.map((invoice) => invoice._id.toString())
+        );
+
+        return {
+            invoice: paidInvoices[0] ?? null,
+            payment: existingPayments[0] ?? null,
+            invoices: paidInvoices,
+            payments: existingPayments,
+        };
     }
 
-    return createPaymentService(
-        {
-            invoice: invoice._id,
-            amount,
-            method: "Paystack",
-            reference: transaction.reference,
-            notes: "Paid online via Paystack",
-            paidAt: transaction.paid_at || transaction.createdAt,
-        },
-        resolveRecordedBy(invoice)
+    const createdPayments = [];
+
+    for (const invoice of pendingInvoices) {
+        const result = await createPaymentService(
+            {
+                invoice: invoice._id,
+                amount: normalizeAmount(invoice.balance),
+                method: "Paystack",
+                reference: transaction.reference,
+                notes: "Paid online via Paystack",
+                paidAt: transaction.paid_at || transaction.createdAt,
+            },
+            resolveRecordedBy(invoice)
+        );
+
+        createdPayments.push(result.payment);
+    }
+
+    const paidInvoices = await loadInvoicesByIds(
+        payableInvoices.map((invoice) => invoice._id.toString())
     );
+
+    return {
+        invoice: paidInvoices[0] ?? null,
+        payment:
+            createdPayments[0] ?? existingPayments[0] ?? null,
+        invoices: paidInvoices,
+        payments: [...createdPayments, ...existingPayments],
+    };
 };
+
+export const recordVerifiedFeePayment = async ({
+    invoice,
+    transaction,
+}) =>
+    recordVerifiedFeePayments({
+        invoices: [invoice],
+        transaction,
+    });
 
 export const fetchPaystackSuccessfulTransaction = async (reference) => {
     if (!reference) {
@@ -300,23 +505,58 @@ export const fetchPaystackSuccessfulTransaction = async (reference) => {
     return transaction;
 };
 
-export const getInvoiceFromSchoolFeeTransaction = async (transaction) => {
-    const invoiceId =
-        transaction.metadata?.invoiceId ||
-        transaction.metadata?.custom_fields?.find?.(
+const getTransactionInvoiceIds = (transaction) => {
+    const metadata = transaction.metadata || {};
+
+    const ids = Array.isArray(metadata.invoiceIds)
+        ? metadata.invoiceIds
+        : metadata.invoiceIds
+          ? [metadata.invoiceIds]
+          : [];
+
+    if (ids.length > 0) {
+        return ids.map((id) => String(id));
+    }
+
+    const singleId =
+        metadata.invoiceId ||
+        metadata.custom_fields?.find?.(
             (field) => field.variable_name === "invoice_id"
         )?.value;
 
-    if (!invoiceId) {
+    return singleId ? [String(singleId)] : [];
+};
+
+export const getInvoicesFromSchoolFeeTransaction = async (
+    transaction
+) => {
+    const ids = getTransactionInvoiceIds(transaction);
+
+    if (ids.length === 0) {
         throw notFound(
             "Could not match a Paystack payment to an invoice."
         );
     }
 
-    return Invoice.findById(invoiceId).populate(
-        "student",
-        "firstName lastName registrationNumber email parentEmail user"
+    const invoices = await loadInvoicesByIds(ids);
+
+    if (invoices.length !== ids.length) {
+        throw notFound(
+            "Could not match a Paystack payment to an invoice."
+        );
+    }
+
+    return invoices;
+};
+
+export const getInvoiceFromSchoolFeeTransaction = async (
+    transaction
+) => {
+    const invoices = await getInvoicesFromSchoolFeeTransaction(
+        transaction
     );
+
+    return invoices[0];
 };
 
 // ======================================================
@@ -330,8 +570,33 @@ export const initializeSchoolFeePaymentService = async ({
 }) => {
     const invoice = await getPayableInvoice({ invoiceId, user });
 
-    return initializeInvoicePaystackPayment({
-        invoice,
+    return initializeInvoicesPaystackPayment({
+        invoices: [invoice],
+        email,
+        fallbackEmail: user.email,
+    });
+};
+
+export const initializeAllSchoolFeePaymentService = async ({
+    studentId,
+    user,
+    email,
+}) => {
+    const targetStudentId = await resolvePaymentStudentId({
+        user,
+        studentId,
+    });
+
+    const invoices = await getPayableInvoicesForStudent(
+        targetStudentId
+    );
+
+    if (invoices.length === 0) {
+        throw badRequest("There is no outstanding school fee invoice.");
+    }
+
+    return initializeInvoicesPaystackPayment({
+        invoices,
         email,
         fallbackEmail: user.email,
     });
@@ -347,24 +612,15 @@ export const verifySchoolFeePaymentService = async ({
 }) => {
     const transaction = await fetchPaystackSuccessfulTransaction(reference);
 
-    const invoice = await getInvoiceFromSchoolFeeTransaction(transaction);
-    if (!invoice) {
-        throw notFound("Invoice not found.");
+    const invoices = await getInvoicesFromSchoolFeeTransaction(
+        transaction
+    );
+
+    for (const invoice of invoices) {
+        await assertInvoicePaymentAccess(user, invoice);
     }
 
-    await assertInvoicePaymentAccess(user, invoice);
-
-    const existingPayment = await Payment.findOne({
-        reference: transaction.reference,
-        status: "Completed",
-    });
-
-    if (existingPayment) {
-        const paidInvoice = await Invoice.findById(invoice._id);
-        return { invoice: paidInvoice, payment: existingPayment };
-    }
-
-    return recordVerifiedFeePayment({ invoice, transaction });
+    return recordVerifiedFeePayments({ invoices, transaction });
 };
 
 // ======================================================
@@ -381,21 +637,18 @@ export const handleSchoolFeePaystackWebhookService = async (event) => {
         return null;
     }
 
-    const invoiceId =
-        transaction.metadata?.invoiceId ||
-        transaction.metadata?.custom_fields?.find?.(
-            (field) => field.variable_name === "invoice_id"
-        )?.value;
+    const invoices = await getInvoicesFromSchoolFeeTransaction(
+        transaction
+    );
 
-    if (!invoiceId) {
+    if (
+        invoices.length === 0 ||
+        invoices.some(
+            (invoice) => invoice.status === "Cancelled"
+        )
+    ) {
         return null;
     }
 
-    const invoice = await getInvoiceFromSchoolFeeTransaction(transaction);
-
-    if (!invoice || invoice.status === "Cancelled") {
-        return null;
-    }
-
-    return recordVerifiedFeePayment({ invoice, transaction });
+    return recordVerifiedFeePayments({ invoices, transaction });
 };

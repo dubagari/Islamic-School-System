@@ -16,10 +16,12 @@ import {
     reversePaymentSchema,
 } from "../validators/financeValidators.js";
 import {
+    initializeAllSchoolFeePaymentController,
     initializeSchoolFeePaymentController,
     verifySchoolFeePaymentController,
 } from "../controllers/schoolFeePaymentController.js";
 import {
+    initializeAllSchoolFeePaymentSchema,
     initializeSchoolFeePaymentSchema,
     verifySchoolFeePaymentSchema,
 } from "../validators/schoolFeePaymentValidators.js";
@@ -27,6 +29,13 @@ import {
 const router = express.Router();
 
 router.use(protect);
+
+router.post(
+    "/school-fees/paystack/initialize-all",
+    authorize("super_admin", "student", "parent"),
+    validate(initializeAllSchoolFeePaymentSchema),
+    initializeAllSchoolFeePaymentController
+);
 
 router.post(
     "/school-fees/paystack/initialize/:invoiceId",

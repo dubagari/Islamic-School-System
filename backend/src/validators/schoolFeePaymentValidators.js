@@ -14,6 +14,17 @@ export const initializeSchoolFeePaymentSchema = z
     })
     .passthrough();
 
+export const initializeAllSchoolFeePaymentSchema = z
+    .object({
+        email: z
+            .string()
+            .trim()
+            .email()
+            .optional(),
+        studentId: z.string().trim().min(1).optional(),
+    })
+    .passthrough();
+
 export const verifySchoolFeePaymentSchema = z.object({
     reference: z
         .string()

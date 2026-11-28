@@ -80,10 +80,30 @@ export function SchoolFeePaymentCallbackPage() {
     );
   }
 
-  const invoiceNumber = verification?.invoice?.invoiceNumber ?? stored?.invoiceNumber;
+  const verifiedInvoices = verification?.invoices?.length
+    ? verification.invoices
+    : verification?.invoice
+      ? [verification.invoice]
+      : [];
+
+  const verifiedPayments = verification?.payments?.length
+    ? verification.payments
+    : verification?.payment
+      ? [verification.payment]
+      : [];
+
+  const invoiceNumber =
+    verifiedInvoices.length > 1
+      ? `${verifiedInvoices.length} invoices`
+      : verifiedInvoices[0]?.invoiceNumber ?? stored?.invoiceNumber;
+
+  const totalPaid = verifiedPayments.reduce(
+    (sum, payment) => sum + Number(payment.amount || 0),
+    0,
+  );
 
   if (verification) {
-    const payment = verification.payment;
+    const payment = verifiedPayments[0];
     return (
       <main className="flex min-h-svh items-center justify-center bg-forest-50 px-4 py-10">
         <div className="w-full max-w-md rounded-card border border-ink-100 bg-white p-6 shadow-card">
@@ -100,21 +120,28 @@ export function SchoolFeePaymentCallbackPage() {
 
           <dl className="mt-5 grid gap-2 rounded-card border border-primary-100 bg-primary-50 p-4 text-sm">
             <div className="flex justify-between gap-3">
-              <dt className="text-ink-500">Invoice</dt>
+              <dt className="text-ink-500">
+                {verifiedInvoices.length > 1 ? "Invoices" : "Invoice"}
+              </dt>
               <dd className="font-medium text-ink-900">{invoiceNumber ?? "—"}</dd>
             </div>
-            {payment?.receiptNumber && (
+            {verifiedPayments.length > 0 && (
               <div className="flex justify-between gap-3">
-                <dt className="text-ink-500">Receipt</dt>
+                <dt className="text-ink-500">
+                  {verifiedPayments.length > 1 ? "Receipts" : "Receipt"}
+                </dt>
                 <dd className="font-mono text-ink-900">
-                  {payment.receiptNumber}
+                  {verifiedPayments
+                    .map((item) => item.receiptNumber)
+                    .filter(Boolean)
+                    .join(", ") || "—"}
                 </dd>
               </div>
             )}
             <div className="flex justify-between gap-3">
               <dt className="text-ink-500">Amount paid</dt>
               <dd className="font-medium text-ink-900">
-                {formatNaira(payment?.amount)}
+                {formatNaira(totalPaid)}
               </dd>
             </div>
             <div className="flex justify-between gap-3">

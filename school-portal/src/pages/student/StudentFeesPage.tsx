@@ -17,6 +17,7 @@ import {
   formatDate,
   formatNaira,
   initializeFeePaystackPayment,
+  initializeFeePaystackPaymentAll,
   refName,
   useGetInvoiceByIdQuery,
   useGetStudentFeeSummaryQuery,
@@ -224,6 +225,7 @@ export function StudentFeesPage() {
   const [invoiceId, setInvoiceIdState] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [payingInvoiceId, setPayingInvoiceId] = useState<string | null>(null);
+  const [payingAll, setPayingAll] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
 
   const onViewInvoice = useCallback(
@@ -241,6 +243,19 @@ export function StudentFeesPage() {
     } catch (err) {
       setPayError(extractErrorMessage(err) ?? "Could not start this payment.");
       setPayingInvoiceId(null);
+    }
+  }, []);
+
+  const onPayAll = useCallback(async () => {
+    setPayingAll(true);
+    setPayError(null);
+    try {
+      const init = await initializeFeePaystackPaymentAll();
+      feePaymentStorage.set(init);
+      window.location.href = init.authorizationUrl;
+    } catch (err) {
+      setPayError(extractErrorMessage(err) ?? "Could not start this payment.");
+      setPayingAll(false);
     }
   }, []);
 
@@ -270,6 +285,11 @@ export function StudentFeesPage() {
 
   const invoices = feeEnvelope?.data ?? [];
   const summary = feeEnvelope?.summary;
+  const payableInvoices = invoices.filter(isPayable);
+  const outstandingTotal = payableInvoices.reduce(
+    (sum, invoice) => sum + Number(invoice.balance || 0),
+    0,
+  );
 
   if (isProfileError) {
     return (
@@ -349,6 +369,18 @@ export function StudentFeesPage() {
         className="mb-6"
         title="Invoices"
         description="Select an invoice to see its line items and payments."
+        actions={
+          payableInvoices.length > 0 ? (
+            <Button
+              size="sm"
+              variant="primary"
+              loading={payingAll}
+              onClick={() => void onPayAll()}
+            >
+              Pay all {formatNaira(outstandingTotal)}
+            </Button>
+          ) : undefined
+        }
       >
         {payError && (
           <Alert tone="error" className="mb-4" onDismiss={() => setPayError(null)}>

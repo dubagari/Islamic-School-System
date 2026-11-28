@@ -568,6 +568,8 @@ export type BadgeToneValue =
 export type FeePaystackInitialization = {
   invoiceId: string;
   invoiceNumber: string;
+  invoiceIds?: string[];
+  invoiceNumbers?: string[];
   amount: number;
   reference: string;
   accessCode?: string;
@@ -576,7 +578,9 @@ export type FeePaystackInitialization = {
 
 export type FeePaymentVerification = {
   invoice: InvoiceRecord | null;
+  invoices?: InvoiceRecord[];
   payment: PaymentRecord | null;
+  payments?: PaymentRecord[];
 };
 
 export async function initializeFeePaystackPayment({
@@ -592,6 +596,26 @@ export async function initializeFeePaystackPayment({
       method: "POST",
       body: {
         ...(!email?.trim() ? {} : { email: email.trim() }),
+      },
+    },
+  );
+  return envelope.data;
+}
+
+export async function initializeFeePaystackPaymentAll({
+  email,
+  studentId,
+}: {
+  email?: string;
+  studentId?: string;
+} = {}): Promise<FeePaystackInitialization> {
+  const envelope = await apiRequest<FeePaystackInitialization>(
+    "/payments/school-fees/paystack/initialize-all",
+    {
+      method: "POST",
+      body: {
+        ...(!email?.trim() ? {} : { email: email.trim() }),
+        ...(!studentId ? {} : { studentId }),
       },
     },
   );

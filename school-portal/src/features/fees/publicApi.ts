@@ -52,21 +52,27 @@ export type PublicSchoolFeeLookup = {
 export type PublicFeePaystackInitialization = {
   invoiceId: string;
   invoiceNumber: string;
+  invoiceIds?: string[];
+  invoiceNumbers?: string[];
   amount: number;
   reference: string;
   accessCode?: string;
   authorizationUrl: string;
 };
 
+export type PublicFeePaymentRecord = {
+  receiptNumber?: string;
+  amount?: number;
+  paidAt?: string | null;
+  reference?: string;
+  method?: string;
+};
+
 export type PublicFeePaymentVerification = {
   invoice: PublicSchoolFeeInvoice | null;
-  payment: {
-    receiptNumber?: string;
-    amount?: number;
-    paidAt?: string | null;
-    reference?: string;
-    method?: string;
-  } | null;
+  invoices?: PublicSchoolFeeInvoice[];
+  payment: PublicFeePaymentRecord | null;
+  payments?: PublicFeePaymentRecord[];
 };
 
 export function publicFeeErrorMessage(error: unknown): string {
@@ -107,11 +113,13 @@ export async function initializePublicSchoolFeePayment({
   applicationNumber,
   phone,
   invoiceId,
+  allOutstanding,
   email,
 }: {
   applicationNumber: string;
   phone: string;
   invoiceId?: string;
+  allOutstanding?: boolean;
   email?: string;
 }): Promise<PublicFeePaystackInitialization> {
   const envelope = await apiRequest<PublicFeePaystackInitialization>(
@@ -122,6 +130,7 @@ export async function initializePublicSchoolFeePayment({
         applicationNumber: applicationNumber.trim(),
         phone: phone.trim(),
         ...(!invoiceId ? {} : { invoiceId }),
+        ...(allOutstanding ? { allOutstanding: true } : {}),
         ...(!email?.trim() ? {} : { email: email.trim() }),
       },
     },

@@ -4,7 +4,6 @@ import User from "../models/User.js";
 import AcademicSession from "../models/AcademicSession.js";
 import AcademicSemester from "../models/AcademicSemester.js";
 import AdmissionApplication from "../models/AdmissionApplication.js";
-import Payment from "../models/Payment.js";
 
 import { badRequest, forbidden, notFound } from "../utils/AppError.js";
 import { ADMIN_ROLES } from "../utils/roles.js";
@@ -16,10 +15,10 @@ import {
 } from "./financeService.js";
 import {
     fetchPaystackSuccessfulTransaction,
-    getInvoiceFromSchoolFeeTransaction,
-    initializeInvoicePaystackPayment,
+    getInvoicesFromSchoolFeeTransaction,
+    initializeInvoicesPaystackPayment,
     publicFeeCallbackUrlForPayment,
-    recordVerifiedFeePayment,
+    recordVerifiedFeePayments,
 } from "./schoolFeePaymentService.js";
 import {
     resolveAcademicClassForLevel,
@@ -245,9 +244,10 @@ export const ensureSchoolFeeInvoiceForStudentService = async (student) => {
 // Public school fee invoice selection
 // ======================================================
 
-export const getPublicPayableInvoiceService = async ({
+export const getPublicPayableInvoicesService = async ({
     student,
     invoiceId,
+    allOutstanding = false,
 }) => {
     await ensureSchoolFeeInvoiceForStudentService(student);
 
@@ -276,7 +276,7 @@ export const getPublicPayableInvoiceService = async ({
             throw badRequest("This invoice has already been fully paid.");
         }
 
-        return invoice;
+        return [invoice];
     }
 
     const payableInvoices = await populateInvoice(
@@ -287,13 +287,11 @@ export const getPublicPayableInvoiceService = async ({
         }).sort({ dueDate: 1, createdAt: 1 })
     );
 
-    const invoice = payableInvoices[0];
-
-    if (!invoice) {
+    if (payableInvoices.length === 0) {
         throw badRequest("There is no outstanding school fee invoice.");
     }
 
-    return invoice;
+    return allOutstanding ? payableInvoices : [payableInvoices[0]];
 };
 
 // ======================================================
@@ -387,6 +385,7 @@ export const initializePublicSchoolFeePaymentService = async ({
     applicationNumber,
     phone,
     invoiceId,
+    allOutstanding,
     email,
 }) => {
     const student = await resolvePublicSchoolFeeStudentService({
@@ -394,13 +393,14 @@ export const initializePublicSchoolFeePaymentService = async ({
         phone,
     });
 
-    const invoice = await getPublicPayableInvoiceService({
+    const invoices = await getPublicPayableInvoicesService({
         student,
         invoiceId,
+        allOutstanding: Boolean(allOutstanding),
     });
 
-    return initializeInvoicePaystackPayment({
-        invoice,
+    return initializeInvoicesPaystackPayment({
+        invoices,
         email,
         fallbackEmail: student.email || student.parentEmail,
         callbackUrlOverride: publicFeeCallbackUrlForPayment(),
@@ -419,35 +419,19 @@ export const verifyPublicSchoolFeePaymentService = async ({
 
     const transaction = await fetchPaystackSuccessfulTransaction(reference);
 
-    const invoice = await getInvoiceFromSchoolFeeTransaction(transaction);
-    if (!invoice) {
-        throw notFound("Invoice not found.");
+    const invoices = await getInvoicesFromSchoolFeeTransaction(
+        transaction
+    );
+
+    for (const invoice of invoices) {
+        if (invoice.student._id.toString() !== student._id.toString()) {
+            throw forbidden(
+                "This payment does not belong to the specified student."
+            );
+        }
     }
 
-    if (invoice.student._id.toString() !== student._id.toString()) {
-        throw forbidden(
-            "This payment does not belong to the specified student."
-        );
-    }
-
-    const existingPayment = await Payment.findOne({
-        reference: transaction.reference,
-        status: "Completed",
-    });
-
-    if (existingPayment) {
-        const paidInvoice = await populateInvoice(
-            Invoice.findById(invoice._id)
-        );
-        return { invoice: paidInvoice, payment: existingPayment };
-    }
-
-    const result = await recordVerifiedFeePayment({ invoice, transaction });
-
-    return {
-        invoice: await populateInvoice(Invoice.findById(result.invoice._id)),
-        payment: result.payment,
-    };
+    return recordVerifiedFeePayments({ invoices, transaction });
 };
 
 // ======================================================
